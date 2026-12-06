@@ -132,3 +132,26 @@ To update the published resume:
 3. Run `deno task build` so the refreshed `content/resume.pdf` is copied to `out/res/resume.pdf`, then commit and push.
 
 The HTML version of the resume lives separately in `content/resume.dj`; keep it in sync when you change the PDF.
+
+## Arcade
+
+`/arcade.html` is a small hub of canvas games: a picker card per game and one shared
+stage. `content/arcade/arcade.js` is the runtime (crisp devicePixelRatio canvas, one
+animation loop that only runs while a game is being played, start / pause / results
+screens, best scores in `localStorage`, optional sound, off by default). Each game is its
+own script, loaded only when its card is picked, and `/arcade.html#<id>` deep-links to it.
+
+To add a game:
+
+1. Add an entry to `arcade_games` in `src/templates.ts` (`id`, `title`, `tagline`, the
+   `localStorage` key for its best score, and a 48x48 SVG icon).
+2. Create `content/arcade/<id>.js` that calls
+   `Arcade.register("<id>", function (A) { return game; })`. The game object provides
+   `title`, `rules`, `help`, `reset()`, `update(dt)`, `draw(ctx, W, H)` and whichever of
+   `down / move / up / key / release` it needs, and ends a run with
+   `A.finish({ title, score, rows })`. The header comment of `arcade.js` documents the
+   interface; `content/arcade/bandit.js` is the shortest example.
+
+The build fails if a listed game has no script. Games draw in CSS pixels at whatever
+size `A.W` x `A.H` currently is (the stage is taller on phones), so lay out from those
+rather than from fixed coordinates.
