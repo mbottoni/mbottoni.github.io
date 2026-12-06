@@ -670,28 +670,101 @@ export const tag_page = (tag: string, posts: Post[]): HtmlString => {
   });
 };
 
+// Arcade games, one picker card each on /arcade.html. `id` is the URL hash
+// (/arcade.html#<id>) and the script name: content/arcade/<id>.js is loaded
+// on demand by content/arcade/arcade.js and must call Arcade.register(id, …).
+// `best` is the localStorage key holding the best score; `icon` is the inside
+// of a 48x48 SVG drawn in the accent colour.
+export const arcade_games: {
+  id: string;
+  title: string;
+  tagline: string;
+  best: string;
+  icon: string;
+}[] = [
+  {
+    id: "gradient-descent",
+    title: "Gradient Descent",
+    tagline: "Ride the loss landscape downhill and outrun the wall.",
+    best: "gd-best",
+    icon:
+      `<path d="M3 15c9 0 10 19 19 19s10-12 23-4"/><circle cx="11" cy="14" r="4" fill="currentColor" stroke="none"/>`,
+  },
+  {
+    id: "decision-boundary",
+    title: "Decision Boundary",
+    tagline: "Split two classes with one straight line, against the clock.",
+    best: "arcade-best-decision-boundary",
+    icon:
+      `<path d="M9 43 39 5"/><g fill="currentColor" stroke="none"><circle cx="10" cy="12" r="3.2"/><circle cx="19" cy="20" r="3.2"/><circle cx="8" cy="26" r="3.2"/></g><path d="M34 26h6v6h-6zM28 36h6v6h-6zM38 14h6v6h-6z"/>`,
+  },
+  {
+    id: "kalman",
+    title: "Beat the Kalman Filter",
+    tagline: "Track a hidden target through noisy measurements.",
+    best: "arcade-best-kalman",
+    icon:
+      `<path d="M4 34c8-18 14 6 22-8s10-12 18-14"/><g fill="currentColor" stroke="none"><circle cx="8" cy="22" r="1.9"/><circle cx="14" cy="36" r="1.9"/><circle cx="21" cy="20" r="1.9"/><circle cx="27" cy="33" r="1.9"/><circle cx="33" cy="9" r="1.9"/><circle cx="38" cy="24" r="1.9"/><circle cx="43" cy="6" r="1.9"/></g>`,
+  },
+  {
+    id: "bandit",
+    title: "Explore / Exploit",
+    tagline: "Out-earn three bandit algorithms on the same slot machines.",
+    best: "arcade-best-bandit",
+    icon:
+      `<path d="M10 42V26M24 42V10M38 42V20"/><g fill="currentColor" stroke="none"><circle cx="10" cy="22" r="4"/><circle cx="24" cy="7" r="4"/><circle cx="38" cy="16" r="4"/></g><path d="M4 42h40"/>`,
+  },
+];
+
 export const arcade_page = (): HtmlString => {
+  const cards = arcade_games.map((g) =>
+    html`
+          <button type="button" class="arcade-card" data-game="${g.id}" data-best-key="${g.best}" aria-pressed="false">
+            <svg class="arcade-card__icon" viewBox="0 0 48 48" aria-hidden="true">${
+      new HtmlString(g.icon)
+    }</svg>
+            <span class="arcade-card__title">${g.title}</span>
+            <span class="arcade-card__tag">${g.tagline}</span>
+            <span class="arcade-card__best"></span>
+          </button>`
+  );
   return base({
     path: "/arcade.html",
     title: "Arcade — mbottoni",
-    description: "Gradient Descent — a one-button downhill arcade game.",
-    src: "/content/arcade/game.js",
+    description:
+      "Small browser games built on machine learning ideas: gradient descent, decision boundaries, Kalman filtering and bandits.",
+    src: "/content/arcade/arcade.js",
+    extra_css: "arcade.css",
     content: html`
       <section class="theme-page arcade">
         <header>
           <h1>Arcade</h1>
-          <p><strong>Gradient Descent</strong> — ride the loss landscape downhill.
-          <em>Hold</em> mouse / tap / Space to dive and pick up speed on the slopes;
-          <em>release</em> to launch off the crests and fly. Grab coins, nail
-          perfect landings, and outrun the red wall. How low can you drive the loss?</p>
+          <p>Small games built on ideas from the blog.</p>
         </header>
-        <div class="arcade-stage">
-          <canvas id="gd-canvas" width="760" height="440" aria-label="Gradient Descent game"></canvas>
+        <div class="arcade-shell">
+          <div class="arcade-picker" role="group" aria-label="Games">${cards}
+          </div>
+          <div class="arcade-stage" data-state="loading">
+            <div class="arcade-bar">
+              <span class="arcade-bar__title"></span>
+              <span class="arcade-bar__best">best <b>0</b></span>
+              <span class="arcade-bar__actions">
+                <button type="button" class="widget-btn" data-act="pause" disabled>Pause</button>
+                <button type="button" class="widget-btn" data-act="restart" disabled>Restart</button>
+                <button type="button" class="widget-btn" data-act="sound" aria-pressed="false">Sound off</button>
+              </span>
+            </div>
+            <div class="arcade-screen">
+              <canvas class="arcade-canvas" tabindex="-1" aria-label="Game screen"></canvas>
+              <div class="arcade-overlay"></div>
+            </div>
+            <p class="arcade-help"></p>
+          </div>
         </div>
-        <p class="muted">Click the game, then hold to descend. Best score is saved in your browser.</p>
+        <noscript><p class="muted">The arcade needs JavaScript.</p></noscript>
       </section>
     `,
-    body_end: new HtmlString(`<script src="/arcade/game.js"></script>`),
+    body_end: new HtmlString(`<script defer src="/arcade/arcade.js"></script>`),
   });
 };
 

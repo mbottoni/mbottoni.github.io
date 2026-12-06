@@ -194,7 +194,15 @@ async function build(params: {
     );
   }
 
-  // Arcade
+  // Arcade: every picker card needs its game script, or the card is dead.
+  for (const game of templates.arcade_games) {
+    if (!await fs.exists(`content/arcade/${game.id}.js`)) {
+      fatal(
+        `arcade: '${game.id}' is listed in src/templates.ts but ` +
+          `content/arcade/${game.id}.js does not exist`,
+      );
+    }
+  }
   await update_file("out/res/arcade.html", templates.arcade_page().value);
 
   // Client-side search index + page
