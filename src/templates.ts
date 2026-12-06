@@ -832,8 +832,8 @@ export const search_page = (): HtmlString => {
 export const map_page = (map: MapData): HtmlString => {
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
   const prereqs = map.edges.filter((e) => e.type === "prereq");
-  // No-JS / screen-reader view of the same graph: each post with the posts
-  // to read first, in publication order.
+  // No-JS view of the same graph: each post with the posts to read first, in
+  // publication order. With JS the page is only the graph.
   const reading = map.nodes
     .map((n) => ({
       node: n,
@@ -841,58 +841,64 @@ export const map_page = (map: MapData): HtmlString => {
     }))
     .filter((it) => it.first.length > 0);
   const count = (type: string) => map.edges.filter((e) => e.type === type).length;
+  const in_theme = (key: string) => map.nodes.filter((n) => n.theme === key).length;
+  const icon = (d: string) =>
+    new HtmlString(
+      `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`,
+    );
   return base({
     path: "/map.html",
     title: "Concept map — mbottoni",
-    description: "An interactive map of how the posts on this blog relate.",
+    description: "An interactive map of how the posts on this blog build on each other.",
     src: "/src/prereqs.ts",
     content: html`
-      <section class="theme-page map-page">
-        <header>
+      <section class="map-page">
+        <div class="map-bar">
           <h1>Concept map</h1>
-          <p>How the posts relate. Arrows point from a post to the ones that
-          build on it; dashed lines join parts of a series, faint lines join
-          posts that share a tag. Hover to trace neighbours, click to open a
-          post, drag to rearrange, scroll or pinch to zoom.</p>
-        </header>
-        <div class="map-controls" hidden>
-          <div class="map-legend" role="group" aria-label="Filter by theme">${
+          <p class="map-count muted">${map.nodes.length} posts · ${count("prereq")} prerequisite links</p>
+          <div class="map-themes" role="group" aria-label="Highlight a theme" hidden>${
       map.themes.map((t) =>
-        html`<button type="button" class="widget-btn map-filter" data-theme-key="${t.key}" aria-pressed="true"><span class="map-swatch map-swatch--${t.key}"></span>${t.title}</button>`
+        html`<button type="button" class="map-chip" data-theme-key="${t.key}" aria-pressed="false"><span class="map-swatch map-swatch--${t.key}"></span><span class="map-chip__label">${t.title}</span><span class="map-chip__n">${in_theme(t.key)}</span></button>`
       )
     }</div>
-          <div class="map-legend" role="group" aria-label="Edge types">
-            <button type="button" class="widget-btn map-edge-filter" data-edge="prereq" aria-pressed="true"><span class="map-key map-key--prereq"></span>Prerequisite <span class="muted">${count("prereq")}</span></button>
-            <button type="button" class="widget-btn map-edge-filter" data-edge="series" aria-pressed="true"><span class="map-key map-key--series"></span>Same series <span class="muted">${count("series")}</span></button>
-            <button type="button" class="widget-btn map-edge-filter" data-edge="tag" aria-pressed="false"><span class="map-key map-key--tag"></span>Shares a tag <span class="muted">${count("tag")}</span></button>
-          </div>
         </div>
         <figure class="map-stage" hidden>
-          <svg class="map-svg" aria-hidden="true"></svg>
-          <div class="map-zoom">
-            <button type="button" class="widget-btn" data-zoom="in" aria-label="Zoom in">+</button>
-            <button type="button" class="widget-btn" data-zoom="out" aria-label="Zoom out">−</button>
-            <button type="button" class="widget-btn" data-zoom="reset" aria-label="Reset view">⟲</button>
+          <canvas class="map-tint" aria-hidden="true"></canvas>
+          <svg class="map-svg" role="group" aria-label="Concept map. Each node is a post; arrows point from a post to the posts that build on it."></svg>
+          <input class="map-search" type="search" placeholder="Find a post or #tag" aria-label="Find a post or #tag" autocomplete="off" spellcheck="false">
+          <div class="map-legend">
+            <span class="map-legend__item"><span class="map-key map-key--prereq"></span>builds on</span>
+            <span class="map-legend__item"><span class="map-key map-key--series"></span>same series</span>
+            <button type="button" class="map-legend__item map-legend__toggle" data-edge="tag" aria-pressed="false"><span class="map-key map-key--tag"></span>shared tags <span class="map-legend__n">${count("tag")}</span></button>
           </div>
-          <div class="map-card" hidden></div>
+          <div class="map-zoom">
+            <button type="button" class="map-tool" data-zoom="in" aria-label="Zoom in" title="Zoom in">${icon("M8 3v10M3 8h10")}</button>
+            <button type="button" class="map-tool" data-zoom="out" aria-label="Zoom out" title="Zoom out">${icon("M3 8h10")}</button>
+            <button type="button" class="map-tool" data-zoom="reset" aria-label="Reset the map" title="Reset the map">${icon("M2.5 6V2.5H6M13.5 10v3.5H10M2.5 10v3.5H6M13.5 6V2.5H10")}</button>
+            <button type="button" class="map-tool" data-zoom="full" aria-label="Full screen" title="Full screen" hidden>${icon("M6 2.5H2.5V6M10 13.5h3.5V10M2.5 2.5l4 4M13.5 13.5l-4-4")}</button>
+          </div>
+          <div class="map-tip" hidden></div>
+          <aside class="map-panel" aria-label="Selected post" hidden></aside>
+          <p class="map-hint" aria-hidden="true"></p>
         </figure>
-        <section class="map-fallback" aria-labelledby="map-reading">
-          <h2 id="map-reading">Reading paths</h2>
-          <p class="muted">Every post with a suggested prerequisite, oldest first.
-          Shared tags are browsable from <a href="/tags.html">the tag index</a>.</p>
-          <ul class="related-list">
-            ${
+        <noscript>
+          <div class="map-fallback">
+            <p class="muted">The interactive map needs JavaScript. These are the same reading paths as a list:
+            every post with a suggested prerequisite, oldest first.</p>
+            <ul class="related-list">
+              ${
       reading.map((it) =>
         html`<li>
-              <a href="${it.node.url}">${it.node.title}</a>
-              <span class="muted">read first: ${
+                <a href="${it.node.url}">${it.node.title}</a>
+                <span class="muted">read first: ${
           it.first.map((f, i) => html`${i ? ", " : ""}<a href="${f.url}">${f.title}</a>`)
         }</span>
-            </li>`
+              </li>`
       )
     }
-          </ul>
-        </section>
+            </ul>
+          </div>
+        </noscript>
       </section>
     `,
     body_end: new HtmlString(`<script defer src="/js/map.js"></script>`),
