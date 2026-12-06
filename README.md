@@ -48,14 +48,26 @@ series (slug, or full `YYYY-MM-DD-slug` stem when ambiguous). Each post page ren
 "Before reading this" line under the series box and a "Read next" line above the related
 posts. The build fails on an unknown or ambiguous ref, a self-edge, or a cycle.
 
-The same edges feed `/map.html`, an interactive force-directed graph of every post:
-nodes are coloured by theme and sized by reading time; arrows are prerequisites, dashed
-lines join consecutive series parts, and faint lines (off by default) join posts that
-share a tag. Hover highlights neighbours, click opens a post (tap once to select on
-touch screens), drag moves a node, and scroll / pinch / the corner buttons zoom. The
-build writes the graph to `/map.json`; `content/js/map.js` draws it with no external
-libraries and is loaded only on that page. The page also renders the prerequisites as a
-plain list, which is what screen readers and no-JS visitors get.
+The same edges feed `/map.html`, which is nothing but the graph. Posts flow from
+prerequisites to what builds on them (left to right; top to bottom on a phone), are
+coloured by theme and sized by reading time, and sit on a soft tint marking each theme's
+territory. Arrows are prerequisites, dotted lines join consecutive series parts, and
+faint lines (off by default, toggled in the legend) join posts that share a tag.
+
+- Hover or focus a post to light its whole reading path: everything it builds on and
+  everything that builds on it.
+- Click or tap to select: a panel lists what to read first (in order), what to read
+  next, and posts related by tag, with a "Read post" button. Clicking the selected post
+  again, or Ctrl/Cmd-click, opens it. The selection is kept in the URL hash
+  (`/map.html#2024-09-01-diffusion`), so a view can be linked.
+- The search box filters by title or tag (`#llm`); the theme chips isolate one theme.
+- Drag a post to move it, drag the background to pan, scroll / pinch / the corner
+  buttons to zoom, and the last corner button for fullscreen. Keys: arrows move between
+  posts, Enter selects, `/` searches, `+` `-` zoom, `0` resets, Esc clears.
+
+The build writes the graph to `/map.json`; `content/js/map.js` lays it out and draws it
+with no external libraries and is loaded only on that page. Without JavaScript the page
+falls back to the prerequisites as a plain list.
 
 ## Comments
 
