@@ -1,0 +1,787 @@
+
+<!DOCTYPE html>
+<html lang='en-US'>
+<head>
+  <meta charset='utf-8'>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Two Kaggle medals missed by 0.0006 and 0.004, for the same reason</title>
+  <meta name="description" content="In the second half of 2026 I entered two Kaggle competitions and missed a bronze medal
+in both, the first by 0.0006 and the second by 0.004. In both I shipped a public notebook
+with a small step of my own on top. In both my score fell hard from the public to the
+private leaderboard, and the winner's barely moved. And in both the winner had trained
+every model in the solution.">
+  <meta name="author" content="Maruan Bakri Ottoni">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Two Kaggle medals missed by 0.0006 and 0.004, for the same reason">
+  <meta property="og:description" content="In the second half of 2026 I entered two Kaggle competitions and missed a bronze medal
+in both, the first by 0.0006 and the second by 0.004. In both I shipped a public notebook
+with a small step of my own on top. In both my score fell hard from the public to the
+private leaderboard, and the winner's barely moved. And in both the winner had trained
+every model in the solution.">
+  <meta property="og:url" content="https://mbottoni.github.io/2026/12/27/kaggle-post-mortem.html">
+  <meta property="og:image" content="/assets/graph_rl/kaggle_hero.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Two Kaggle medals missed by 0.0006 and 0.004, for the same reason">
+  <meta name="twitter:description" content="In the second half of 2026 I entered two Kaggle competitions and missed a bronze medal
+in both, the first by 0.0006 and the second by 0.004. In both I shipped a public notebook
+with a small step of my own on top. In both my score fell hard from the public to the
+private leaderboard, and the winner's barely moved. And in both the winner had trained
+every model in the solution.">
+  <meta name="twitter:image" content="/assets/graph_rl/kaggle_hero.png">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://mbottoni.github.io/2026/12/27/kaggle-post-mortem.html">
+  <link rel="alternate" type="application/rss+xml" title="mbottoni" href="https://mbottoni.github.io/feed.xml">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+  @font-face {
+    font-family: 'Open Sans'; src: url('/css/OpenSans-300-Normal.woff2') format('woff2');
+    font-weight: 300; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono'; src: url('/css/JetBrainsMono-400-Normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono'; src: url('/css/JetBrainsMono-700-Normal.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-400-Normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-400-Italic.woff2') format('woff2');
+    font-weight: 400; font-style: italic; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-700-Normal.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-700-Italic.woff2') format('woff2');
+    font-weight: 700; font-style: italic; font-display: swap;
+  }
+  </style>
+
+  <link rel="stylesheet" href="/css/main.css">
+  
+  <link rel="stylesheet" href="/css/katex/katex.min.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="/">mbottoni</a>
+      <button type="button" class="nav-burger" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+        <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="/">Blog</a><a href="/projects.html">Projects</a><a href="/archive.html">Archive</a><a href="/map.html">Map</a><a href="/about.html">About</a><a href="/resume.pdf">Resume</a><a href="/reading.html">Reading</a><a href="/arcade.html">Arcade</a><details class="nav-menu">
+          <summary aria-label="Data sites" title="Data sites"></summary>
+          <div class="nav-menu-list"><a href="https://mbottoni.github.io/political-eye/"><span class="nav-menu-label">Political Eye <span aria-hidden="true">↗</span></span><span class="nav-menu-note">Brazilian politics and public money</span></a><a href="https://mbottoni.github.io/b3-radar/"><span class="nav-menu-label">B3 Radar <span aria-hidden="true">↗</span></span><span class="nav-menu-note">Daily screen of Brazilian stocks</span></a></div>
+        </details>
+        <a class="nav-icon" href="/search.html" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4"/></svg></a>
+        <button class="nav-icon theme-toggle" type="button" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+  
+      <div class="reading-progress" aria-hidden="true"><div class="reading-progress__bar"></div></div>
+      <div class="theme-banner">
+        <span>Filed under</span>
+        <a class="theme-pill" href="/themes/graph-rl.html">
+          Graphs, Agents &amp; RL
+        </a>
+        <span class="post-meta"><time datetime="2026-12-27">Dec 27, 2026</time> · 14 min read</span>
+      </div>
+      
+      
+      
+    <details class="toc" open>
+      <summary>Contents</summary>
+      <ul><li class="toc-l2"><a href="#Competition-1-tracking-cells-in-a-zebrafish-embryo">Competition 1: tracking cells in a zebrafish embryo</a></li><li class="toc-l3"><a href="#The-task">The task</a></li><li class="toc-l3"><a href="#Public-and-private-were-two-different-embryos">Public and private were two different embryos</a></li><li class="toc-l3"><a href="#The-two-pipelines">The two pipelines</a></li><li class="toc-l3"><a href="#Where-the-gap-came-from">Where the gap came from</a></li><li class="toc-l3"><a href="#The-public-board-mis-ranked-my-own-work">The public board mis-ranked my own work</a></li><li class="toc-l2"><a href="#Competition-2-naming-a-molecule-from-its-mass-spectrum">Competition 2: naming a molecule from its mass spectrum</a></li><li class="toc-l3"><a href="#The-task-1">The task</a></li><li class="toc-l3"><a href="#My-trajectory-against-the-winner-s">My trajectory against the winner&rsquo;s</a></li><li class="toc-l3"><a href="#The-two-pipelines-1">The two pipelines</a></li><li class="toc-l3"><a href="#The-one-change-that-was-real">The one change that was real</a></li><li class="toc-l2"><a href="#The-same-cause">The same cause</a></li><li class="toc-l2"><a href="#What-I-do-now">What I do now</a></li><li class="toc-l2"><a href="#Sources">Sources</a></li><li class="toc-l2"><a href="#references">References</a></li></ul>
+    </details>
+  
+      <article >
+
+    <h1 id="Two-Kaggle-medals-missed-by-0-0006-and-0-004-for-the-same-reason">
+    <a href="#Two-Kaggle-medals-missed-by-0-0006-and-0-004-for-the-same-reason"><span>Two Kaggle medals missed by 0.0006 and 0.004, for the same reason</span> <time datetime="2026-12-27">Dec 27, 2026</time></a>
+    </h1>
+
+<figure>
+
+<img alt="" src="/assets/graph_rl/kaggle_hero.png">
+</figure>
+<p><span>In the second half of 2026 I entered two Kaggle competitions and missed a bronze medal</span>
+<span>in both, the first by 0.0006 and the second by 0.004. In both I shipped a public notebook</span>
+<span>with a small step of my own on top. In both my score fell hard from the public to the</span>
+<span>private leaderboard, and the winner</span>&rsquo;<span>s barely moved. And in both the winner had trained</span>
+<span>every model in the solution.</span></p>
+<p><span>This post compares my solution with the winning one in each competition, model by model,</span>
+<span>and then writes down what I do differently now. The short version: I optimised a</span>
+<span>leaderboard, and the winners built a model and an honest way to measure it.</span></p>
+<table>
+<tr>
+<th></th>
+<th><span>Biohub cell tracking</span></th>
+<th><span>CASMI molecule ID</span></th>
+</tr>
+<tr>
+<td><span>Ended</span></td>
+<td><span>29 Sep 2026</span></td>
+<td><span>14 Dec 2026</span></td>
+</tr>
+<tr>
+<td><span>My public score</span></td>
+<td><span>0.957</span></td>
+<td><span>0.532</span></td>
+</tr>
+<tr>
+<td><span>My private score</span></td>
+<td><span>0.919 (rank 431 of 3,950)</span></td>
+<td><span>0.370 (tied with 786 teams running the same notebook)</span></td>
+</tr>
+<tr>
+<td><span>Distance to bronze</span></td>
+<td><span>0.0006</span></td>
+<td><span>0.004</span></td>
+</tr>
+<tr>
+<td><span>Winner, public → private</span></td>
+<td><span>0.976 → 0.978</span></td>
+<td><span>0.529 → 0.509</span></td>
+</tr>
+<tr>
+<td><span>What I shipped</span></td>
+<td><span>a public notebook + one table of mine</span></td>
+<td><span>a public notebook + a few cells of mine</span></td>
+</tr>
+<tr>
+<td><span>What the winner shipped</span></td>
+<td><span>3 self-trained models, 5 folds each</span></td>
+<td><span>every weight trained from scratch</span></td>
+</tr>
+</table>
+<hr>
+<section id="Competition-1-tracking-cells-in-a-zebrafish-embryo">
+
+    <h2>
+    <a href="#Competition-1-tracking-cells-in-a-zebrafish-embryo"><span>Competition 1: tracking cells in a zebrafish embryo</span> </a><a class="heading-anchor" href="#Competition-1-tracking-cells-in-a-zebrafish-embryo" aria-label="Link to this section">#</a>
+    </h2>
+<section id="The-task">
+
+    <h3>
+    <a href="#The-task"><span>The task</span> </a><a class="heading-anchor" href="#The-task" aria-label="Link to this section">#</a>
+    </h3>
+<p><a href="https://www.kaggle.com/competitions/biohub-cell-tracking-during-development"><span>Biohub</span>&rsquo;<span>s competition</span></a>
+<span>gives 100-frame videos of 3D light-sheet microscopy of a developing zebrafish embryo</span>
+<span>(64 × 256 × 256 voxels per frame). A submission is a graph: one node per cell per frame,</span>
+<span>and an edge from each cell to itself in the next frame. When a cell divides, the mother</span>
+<span>gets two outgoing edges. Only about 3% of the cells are annotated, and the whole training</span>
+<span>set has 199 videos, about 133,000 annotated nodes and just 151 annotated divisions.</span></p>
+<p><span>The score rewards correct edges and correct divisions:</span></p>
+<p><span>$$\text{score} = J_{\text{edge}} \cdot (1 - 0.1 \cdot r_{\text{node}}) + 0.1 \cdot J_{\text{div}}$$</span></p>
+<p><span>where $J_{\text{edge}}$ and $J_{\text{div}}$ are Jaccard indices over edges and divisions</span>
+<span>and $r_{\text{node}}$ penalises extra nodes. The division term is worth at most 0.1, and</span>
+<span>for most of the competition the public pipelines collected very little of it.</span></p>
+</section>
+<section id="Public-and-private-were-two-different-embryos">
+
+    <h3>
+    <a href="#Public-and-private-were-two-different-embryos"><span>Public and private were two different embryos</span> </a><a class="heading-anchor" href="#Public-and-private-were-two-different-embryos" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>The third-place team worked out that the public test set was one embryo (60 videos, 160</span>&ndash;<span>260</span>
+<span>detections per frame) and the private test set was another (106 videos, 60</span>&ndash;<span>100 detections</span>
+<span>per frame). Neither is in the training data. So the public leaderboard measured one animal</span>
+<span>and the medals were decided on a second one with about half the cell density.</span></p>
+
+<figure>
+<figcaption class="title">Public and private scores for the top five, the team that was second on the public board, and me. The median of all 3,950 teams lost 0.032 from public to private. I lost 0.038. The winner gained 0.001.</figcaption>
+
+<img alt="" src="/assets/graph_rl/kaggle_biohub_shakeup.png">
+</figure>
+</section>
+<section id="The-two-pipelines">
+
+    <h3>
+    <a href="#The-two-pipelines"><span>The two pipelines</span> </a><a class="heading-anchor" href="#The-two-pipelines" aria-label="Link to this section">#</a>
+    </h3>
+
+<figure>
+<figcaption class="title">Top: the winning pipeline, three learned stages and a greedy decode. Bottom: mine. Grey boxes hold weights and rules I did not train or design.</figcaption>
+
+<img alt="" src="/assets/graph_rl/kaggle_biohub_pipelines.png">
+</figure>
+<p><span>The winner, Sergio Alvarez, described the solution in</span>
+<a href="https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution"><span>a write-up</span></a><span>.</span>
+<span>It has three models, all small, all trained by the author with 5-fold cross-validation.</span></p>
+<p><strong><strong><span>1. The detector</span></strong></strong><span> is a plain 3D U-Net with 3.1 M parameters. For every voxel it predicts</span>
+<span>two things: the probability that the voxel is inside a cell, and a 3-vector pointing at the</span>
+<span>centre of that cell. Following the arrows groups voxels into cells, which is the idea behind</span>
+Cellpose<sup class="cite">[<a id="cite-1" href="#ref-1" title="Carsen Stringer et al. Cellpose: a generalist algorithm for cellular segmentation. Nature Methods, 2021.">1</a>]</sup>. The output is a mask per cell and not just a point, so later stages
+<span>can use the cell</span>&rsquo;<span>s volume and shape. It was pretrained as a masked autoencoder, fine-tuned on</span>
+<span>about 1,800 cell masks that the author painted by hand, and then retrained on its own</span>
+<span>confident predictions.</span></p>
+<p><strong><strong><span>2. </span>&ldquo;<span>Soon Net</span>&rdquo;</strong></strong><span> is the central idea. For each detected cell it looks at a small crop at</span>
+<span>frames $t-1$, $t$ and $t+1$. A 3D CNN turns each crop into tokens and a small transformer</span>
+<span>attends across the three frames (0.74 M parameters in total). It answers two questions:</span></p>
+<ul>
+<li>
+<span>Which state is this cell in: resting, about to divide, or just divided?</span>
+</li>
+<li>
+<span>Where was this cell one frame ago, and where will it be one frame from now? For a mother,</span>
+<span>where will the two daughters be?</span>
+</li>
+</ul>
+<p><span>The second answer is a 3D map, and it is exactly what a linker needs to know. The idea came</span>
+<span>while painting masks: a person can look at three frames and say which cell is which and which</span>
+<span>one is about to split, so a model should be able to learn it. This stage alone took the winner</span>
+<span>from about 0.925 to about 0.963 on the public board.</span></p>
+<p><strong><strong><span>3. The linker</span></strong></strong><span> is a transformer with cross-attention between the cells of frame $t$ and</span>
+frame $t+1$, in the style of LightGlue<sup class="cite">[<a id="cite-2" href="#ref-2" title="Philipp Lindenberger, Paul-Edouard Sarlin, and Marc Pollefeys. LightGlue: Local Feature Matching at Light Speed. ICCV, 2023.">2</a>]</sup>. It has two heads. The pair head
+<span>scores every candidate link. The fork head decides, for each parent, among 137 options: no</span>
+<span>child, one of 16 children, or one of 120 pairs of children. The detail that mattered is how</span>
+<span>that decision is factored:</span></p>
+<p><span>$$p(\text{option}) = p(\text{divides?}) \cdot p(\text{which children} \mid \text{divides?})$$</span></p>
+<p><span>In one flat softmax the 120 pair options drown the rare </span>&ldquo;<span>this cell divides</span>&rdquo;<span> decision. Split in</span>
+<span>two, the model first decides whether a division happens and only then picks the daughters.</span></p>
+<p><span>The decode is greedy: sort all options by $\log p(\text{option}) - \log p(\text{no child})$ and</span>
+<span>take them in order, one option per parent and one parent per child. There is no distance</span>
+<span>threshold, no gate and no integer program.</span></p>
+<p><strong><strong><span>Mine</span></strong></strong><span> was a public notebook run unchanged: a public U-Net detector, a public MLP that nudges</span>
+<span>each detection by up to 2 µm, a public transformer edge scorer, an integer linear program whose</span>
+<span>edges were then mostly overwritten, a Hungarian matching on geometric cost with micrometre</span>
+<span>gates, and rule-based divisions. On top I added one thing, a table (adapted from another</span>
+<span>public notebook) that changes the gates according to how many cells are in the frame. It was worth +0.003 on public and +0.0016 on</span>
+<span>private.</span></p>
+<p><span>Of the 0.043 I gained on the public board over the competition, about 0.035 came from porting</span>
+<span>three public notebooks and about 0.007 from my own changes.</span></p>
+</section>
+<section id="Where-the-gap-came-from">
+
+    <h3>
+    <a href="#Where-the-gap-came-from"><span>Where the gap came from</span> </a><a class="heading-anchor" href="#Where-the-gap-came-from" aria-label="Link to this section">#</a>
+    </h3>
+<p><strong><strong><span>Divisions.</span></strong></strong><span> On the public embryo the leaders</span>&rsquo;<span> edge score was only about 0.01 above the</span>
+<span>public pipeline</span>&rsquo;<span>s. Their division Jaccard was 0.15</span>&ndash;<span>0.20 higher. I had measured the same</span>
+<span>signal in August: a classifier on cell appearance reached AUC 0.86 on divisions. I tried one</span>
+<span>way of using it, inserting divisions into a finished graph, saw it lose at every threshold, and</span>
+<span>closed the topic. The winner made the division decision inside the linker, so there was no</span>
+<span>finished graph to break.</span></p>
+<p><strong><strong><span>Labels.</span></strong></strong><span> I trained on the 151 divisions provided. The winner used an early model to find</span>
+<span>candidates, checked a few hundred by eye, and trained on 515.</span></p>
+<p><strong><strong><span>Generalisation.</span></strong></strong><span> The public weights had seen every training video, so I had no honest</span>
+<span>held-out set. The gates in the public pipeline had been tuned by hundreds of teams against</span>
+<span>one embryo. My density table had a </span>&ldquo;<span>low</span>&rdquo;<span> branch for frames under 120 cells, and the private</span>
+<span>embryo</span>&rsquo;<span>s typical frame had 60</span>&ndash;<span>100: most private videos fell into a branch the public board</span>
+<span>had barely exercised.</span></p>
+</section>
+<section id="The-public-board-mis-ranked-my-own-work">
+
+    <h3>
+    <a href="#The-public-board-mis-ranked-my-own-work"><span>The public board mis-ranked my own work</span> </a><a class="heading-anchor" href="#The-public-board-mis-ranked-my-own-work" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>In the last three days I trained my own versions of the coordinate head. On held-out videos</span>
+<span>they were up to twice as accurate per node as the public one. On the public board every one of</span>
+<span>them scored lower, so I kept the public head and picked two near-identical submissions.</span></p>
+
+<figure>
+<figcaption class="title">My last-week submissions, in the order I ranked them (by public score, blue). Red labels are the ones using a head I trained. The private scores (red dots) run the other way: every head of mine beat the submission I selected, and the best one sits inside the silver zone.</figcaption>
+
+<img alt="" src="/assets/graph_rl/kaggle_biohub_heads.png">
+</figure>
+<p><span>The submission I rejected at 0.948 public scored 0.927 private, about rank 122. That would</span>
+<span>not have changed the comparison with the winner, who was 0.05 ahead of it. But it showed that</span>
+<span>my own held-out metric was right and the public board was wrong, and I had trusted the board.</span></p>
+<hr>
+</section>
+</section>
+<section id="Competition-2-naming-a-molecule-from-its-mass-spectrum">
+
+    <h2>
+    <a href="#Competition-2-naming-a-molecule-from-its-mass-spectrum"><span>Competition 2: naming a molecule from its mass spectrum</span> </a><a class="heading-anchor" href="#Competition-2-naming-a-molecule-from-its-mass-spectrum" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>I wrote those lessons down in October, two weeks into</span>
+<a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra"><span>CASMI 2026</span></a><span>,</span>
+<span>and put them in that repository. Then I repeated them.</span></p>
+<section id="The-task-1">
+
+    <h3>
+    <a href="#The-task-1"><span>The task</span> </a><a class="heading-anchor" href="#The-task-1" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>A tandem mass spectrometer breaks a molecule into charged fragments and records their masses.</span>
+<span>The task is to go back: given the spectra, name the molecule</span>&rsquo;<span>s 2D structure. A submission lists</span>
+<span>up to 25 ranked guesses per molecule, and the metric is the mean reciprocal rank:</span></p>
+<p><span>$$\text{MRR@25} = \frac{1}{N} \sum_{i=1}^{N} \frac{1}{\text{rank}_i}$$</span></p>
+<p><span>with $1/\text{rank}_i = 0$ if the right structure is not in the list. A right first guess is</span>
+<span>worth 1, a right second guess 0.5.</span></p>
+<p><span>The hidden test set has about 400 molecules of three kinds: molecules whose spectra are in</span>
+<span>public libraries, molecules that are in PubChem but have no public spectrum, and molecules</span>
+<span>that are in no database at all. The public leaderboard used 31% of the test set.</span></p>
+</section>
+<section id="My-trajectory-against-the-winner-s">
+
+    <h3>
+    <a href="#My-trajectory-against-the-winner-s"><span>My trajectory against the winner</span>&rsquo;<span>s</span> </a><a class="heading-anchor" href="#My-trajectory-against-the-winner-s" aria-label="Link to this section">#</a>
+    </h3>
+
+<figure>
+<figcaption class="title">Left: each new base line I moved to. After the first two points, every step up is a port of a newer public notebook. Right: the winner's own build, one component at a time, from the attribution table in the winner's repository. My public score climbed for two months while my private score stayed where it was.</figcaption>
+
+<img alt="" src="/assets/graph_rl/kaggle_casmi_tracks.png">
+</figure>
+<p><span>Three things in that figure are worth reading closely.</span></p>
+<ul>
+<li>
+<strong><strong><span>My first two submissions were my own</span></strong></strong><span>, a mass-window lookup and a library search. They</span>
+<span>scored 0.092 and 0.138 on public and 0.120 and 0.159 on private. Simple methods did</span>
+<em><span>better</span></em><span> on private. That was the warning that the two sets differed, and it was there on day</span>
+<span>one.</span>
+</li>
+<li>
+<strong><strong><span>From 11 October to 14 December my public score went from 0.440 to 0.532, and my private</span>
+<span>score from 0.362 to 0.370.</span></strong></strong><span> Two months of work bought +0.092 on the board I could see and</span>
+<span>+0.008 on the one that counted.</span>
+</li>
+<li>
+<strong><strong><span>The winner</span>&rsquo;<span>s two lines move together.</span></strong></strong><span> The gap peaks at 0.08 and ends at 0.02. Where a</span>
+<span>component helped public and hurt private (one-step graph edits: +0.026 public, −0.024</span>
+<span>private), later components, validated on the winner</span>&rsquo;<span>s own data, closed it again.</span>
+</li>
+</ul>
+<p><span>On the final public board the winner was rank 2,379 with 0.529. I was rank 1,490 with 0.532,</span>
+<span>one of 1,229 teams on exactly that score. In the last week I had a job polling the list of</span>
+<span>public notebooks every 20 minutes so I could copy the next one early. That is what my effort</span>
+<span>had turned into.</span></p>
+</section>
+<section id="The-two-pipelines-1">
+
+    <h3>
+    <a href="#The-two-pipelines-1"><span>The two pipelines</span> </a><a class="heading-anchor" href="#The-two-pipelines-1" aria-label="Link to this section">#</a>
+    </h3>
+
+<figure>
+<figcaption class="title">Top: the winning pipeline. Bottom: the public notebook stack I copied forward.</figcaption>
+
+<img alt="" src="/assets/graph_rl/kaggle_casmi_pipelines.png">
+</figure>
+<p><span>The winner, Carson Burke, published </span><a href="https://github.com/CarsonBurke/casmi"><span>the code</span></a><span>. Every</span>
+<span>neural weight was trained from scratch, with no pretrained spectrum models, in about 10</span>
+<span>GPU-hours on one consumer GPU. Four ideas carry it.</span></p>
+<p><strong><strong><span>1. An evaluation that predicted the leaderboard early.</span></strong></strong><span> By 2 October the winner</span>&rsquo;<span>s local</span>
+<span>estimate said 0.343 and the leaderboard said 0.346. From then on ideas could be tested at</span>
+<span>home.</span>
+<span>I never had this: the public weights I ran had memorised most of the training molecules, so no</span>
+<span>local number of mine could confirm anything.</span></p>
+<p><strong><strong><span>2. A check that the model reads the spectrum.</span></strong></strong><span> In this problem there is a strong shortcut:</span>
+<span>popular molecules are more likely to be the answer, so a ranker can score well by learning</span>
+<span>which molecules are famous. The winner</span>&rsquo;<span>s gate, called SwapGuard, shuffles the spectra across</span>
+<span>queries and requires the score to fall to chance. A model that still scores well after the</span>
+<span>shuffle is not using its input. Popularity alone scored 0.128 on private, but removing all 28</span>
+<span>popularity features from the full system cost only 0.013.</span></p>
+<p><strong><strong><span>3. Models aimed at the measured bottleneck.</span></strong></strong><span> An error breakdown showed that 96.5% of the</span>
+<span>misses were isomers: the list contained a molecule with the right formula and the wrong</span>
+<span>arrangement. So the second stage does one job, telling same-formula molecules apart, with</span>
+<span>three families of model. One of them runs the physics forward: given a candidate structure,</span>
+<span>predict which fragments it should produce, and penalise candidates whose predicted peaks are</span>
+<span>missing from the measured spectrum.</span></p>
+<p><span>For molecules that are in no database, a transformer writes 512 candidate structures per query</span>
+<span>and ranks them by</span></p>
+<p><span>$$\log p(\text{molecule} \mid \text{spectrum}) - \log p(\text{molecule})$$</span></p>
+<p><span>Subtracting the prior stops the writer from proposing molecules that are merely common.</span></p>
+<p><strong><strong><span>4. A final layer with 29 parameters.</span></strong></strong><span> Flexible meta-rankers kept re-learning the popularity</span>
+<span>shortcut. So the last layer is constrained to two small arms: one may reorder candidates only</span>
+<span>within the same formula, the other decides between a database hit and a written molecule from</span>
+<span>six features.</span></p>
+<p><strong><strong><span>Mine</span></strong></strong><span> was the public stack: a candidate pool from PubChem, several public spectrum models</span>
+<span>with public weights, gradient-boosted rankers, and then a growing pile of rule cells, each</span>
+<span>added by a different notebook author and each tuned on the public board: popularity priors,</span>
+<span>rank-1 locks, rank-1 swaps, mass-ordered fills. The public 31% was friendlier to those rules</span>
+<span>than the rest. When I cut one of those lists down to its first guess, it scored 0.456 on public</span>
+<span>and 0.308 on private.</span></p>
+</section>
+<section id="The-one-change-that-was-real">
+
+    <h3>
+    <a href="#The-one-change-that-was-real"><span>The one change that was real</span> </a><a class="heading-anchor" href="#The-one-change-that-was-real" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>In November I blended my own spectrum-to-fingerprint model into ranks 2</span>&ndash;<span>25 of the public</span>
+<span>list. My evaluation said it helped. The public board said 0.488 against a base of 0.492, so I</span>
+<span>dropped it. On private it scored 0.365 against 0.359: +0.006, with bronze 0.004 away. It was</span>
+<span>the same mistake as the coordinate heads, three months later, with the lesson already written</span>
+<span>down.</span></p>
+<hr>
+</section>
+</section>
+<section id="The-same-cause">
+
+    <h2>
+    <a href="#The-same-cause"><span>The same cause</span> </a><a class="heading-anchor" href="#The-same-cause" aria-label="Link to this section">#</a>
+    </h2>
+<table>
+<tr>
+<th></th>
+<th><span>The winners</span></th>
+<th><span>Me</span></th>
+</tr>
+<tr>
+<td><span>Models</span></td>
+<td><span>trained by them, small, cross-validated</span></td>
+<td><span>public weights, training sets partly unknown</span></td>
+</tr>
+<tr>
+<td><span>Evaluation</span></td>
+<td><span>out-of-fold, matched the leaderboard early</span></td>
+<td><span>none I could trust, so the public board became the judge</span></td>
+</tr>
+<tr>
+<td><span>Target of each change</span></td>
+<td><span>the largest measured error (divisions; isomers)</span></td>
+<td><span>the next +0.001 on public</span></td>
+</tr>
+<tr>
+<td><span>Decision logic</span></td>
+<td><span>learned, with few thresholds (greedy decode; 29 parameters)</span></td>
+<td><span>dozens of hand-set gates and priors</span></td>
+</tr>
+<tr>
+<td><span>Labels</span></td>
+<td><span>mined and checked by eye</span></td>
+<td><span>taken as fixed</span></td>
+</tr>
+<tr>
+<td><span>Public → private</span></td>
+<td><span>+0.001 and −0.020</span></td>
+<td><span>−0.038 and −0.162</span></td>
+</tr>
+</table>
+<p><span>A public notebook gives at best the score of everyone else who copied it. In CASMI that was</span>
+<span>787 teams on the same private score and none of them with a medal. The public leaderboard is a</span>
+<span>validation set with a few hundred samples that thousands of people tune against, and it</span>
+<span>overfits like any other.</span></p>
+<p><span>Why did I repeat it? Each time I re-planned, I weighed the lessons against my medal odds as the</span>
+<span>public board showed them, and the board always said the next port was the safer bet. Advice</span>
+<span>loses that argument every time.</span></p>
+</section>
+<section id="What-I-do-now">
+
+    <h2>
+    <a href="#What-I-do-now"><span>What I do now</span> </a><a class="heading-anchor" href="#What-I-do-now" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>So I turned the lessons into gates that a re-plan may not relax.</span></p>
+<ol>
+<li>
+<strong><strong><span>My own end-to-end pipeline by the end of week two.</span></strong></strong><span> My code, my weights, a valid</span>
+<span>submission. It may be weak.</span>
+</li>
+<li>
+<strong><strong><span>My own evaluation that predicts the leaderboard by the end of week two</span></strong></strong><span>, out-of-fold and</span>
+<span>split the way the hidden test differs from train. Calibrated on at least three of my own</span>
+<span>submissions.</span>
+</li>
+<li>
+<strong><strong><span>Public notebooks get at most 20% of the time.</span></strong></strong><span> They are a baseline and a source of</span>
+<span>ideas to re-implement.</span>
+</li>
+<li>
+<strong><strong><span>Of the two final picks, at least one comes from my own pipeline</span></strong></strong><span>, chosen by my own</span>
+<span>evaluation. Never two near-duplicates.</span>
+</li>
+<li>
+<strong><strong><span>No change is closed on the public board alone.</span></strong></strong><span> If my evaluation says up and the board</span>
+<span>says down, both numbers are recorded and the change stays alive.</span>
+</li>
+</ol>
+<p><span>And three habits from the winners: break the error down and attack the biggest bucket, check</span>
+<span>that every model uses its input by shuffling it, and look at the data every week. Both of them</span>
+<span>got their key idea from looking.</span></p>
+</section>
+<section id="Sources">
+
+    <h2>
+    <a href="#Sources"><span>Sources</span> </a><a class="heading-anchor" href="#Sources" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>Biohub: final leaderboards and my submission history from the Kaggle API (11 October 2026),</span>
+<span>and the 1st-place write-up linked above. CASMI: my submission history with private scores from</span>
+<span>the Kaggle API (27 December 2026), the public leaderboard download, and the attribution tables</span>
+<span>in the winner</span>&rsquo;<span>s repository; the 0.509 is the preliminary private score. The figures are drawn</span>
+<span>by</span>
+<a href="https://github.com/mbottoni/mbottoni.github.io/blob/main/scripts/post-assets/kaggle_two_medals_figs.py"><code>scripts/post-assets/kaggle_two_medals_figs.py</code></a><span>.</span></p>
+</section>
+
+<section class="references" id="references">
+<h2><a href="#references">References</a></h2>
+<ol>
+<li id="ref-1">Carsen Stringer et al. <cite>Cellpose: a generalist algorithm for cellular segmentation</cite>. Nature Methods, 2021. <a href="https://doi.org/10.1038/s41592-020-01018-x">doi:10.1038/s41592-020-01018-x</a>. <a class="ref-back" href="#cite-1" aria-label="Back to citation 1">↩</a></li>
+<li id="ref-2">Philipp Lindenberger, Paul-Edouard Sarlin, and Marc Pollefeys. <cite>LightGlue: Local Feature Matching at Light Speed</cite>. ICCV, 2023. <a href="https://arxiv.org/abs/2306.13643">arXiv:2306.13643</a>. <a class="ref-back" href="#cite-2" aria-label="Back to citation 2">↩</a></li>
+</ol>
+</section>
+</article>
+      <div class="tag-row"><a class="tag" href="/tags/kaggle.html">#kaggle</a><a class="tag" href="/tags/competitions.html">#competitions</a><a class="tag" href="/tags/post-mortem.html">#post-mortem</a></div>
+      <section class="related">
+        <h2>Related posts</h2>
+        <ul class="related-list">
+          <li>
+              <a href="/2025/06/06/swarm.html">Swarm Structure Simulation</a>
+              <span class="muted"><time datetime="2025-06-06">Jun 6, 2025</time> · Graphs, Agents &amp; RL</span>
+            </li><li>
+              <a href="/2024/11/03/temporal-gnn.html">Temporal Graph Networks: A Deep Dive into Dynamic Graph Learning</a>
+              <span class="muted"><time datetime="2024-11-03">Nov 3, 2024</time> · Graphs, Agents &amp; RL</span>
+            </li><li>
+              <a href="/2024/10/26/gcn.html">Graph Convolutional Networks</a>
+              <span class="muted"><time datetime="2024-10-26">Oct 26, 2024</time> · Graphs, Agents &amp; RL</span>
+            </li>
+        </ul>
+      </section><nav class="post-nav" aria-label="Chronological">
+        <a class="post-nav__link post-nav__prev" href="/2026/12/27/fisher-rao.html">
+          <span class="post-nav__label">← Older</span>
+          <span class="post-nav__title">Fisher-Rao vs KL: when does a bounded distance beat a divergence?</span>
+        </a>
+        <span class="post-nav__link post-nav__next post-nav__link--empty"></span>
+      </nav><nav class="post-nav post-nav--theme" aria-label="Same theme">
+        <a class="post-nav__link post-nav__prev" href="/2025/06/06/swarm.html">
+          <span class="post-nav__label">← Older in theme</span>
+          <span class="post-nav__title">Swarm Structure Simulation</span>
+        </a>
+        <span class="post-nav__link post-nav__next post-nav__link--empty"></span>
+      </nav>
+      
+    <section class="comments" id="comments">
+      <h2>Comments</h2>
+      <div class="giscus"></div>
+      <noscript><p class="muted">Comments are powered by <a href="https://giscus.app">giscus</a> and need JavaScript.</p></noscript>
+    </section>
+    <script>
+    (function () {
+      // Inject giscus with the theme the site is actually using (the toggle
+      // persists in localStorage), rather than the OS preference.
+      var siteTheme = function () {
+        var t = document.documentElement.getAttribute("data-theme");
+        if (t) return t === "dark" ? "dark" : "light";
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark" : "light";
+      };
+      var s = document.createElement("script");
+      s.src = "https://giscus.app/client.js";
+      var attrs = {
+        "data-repo": "mbottoni/mbottoni.github.io",
+        "data-repo-id": "R_kgDOKv71Lg",
+        "data-category": "General",
+        "data-category-id": "DIC_kwDOKv71Ls4DEBYr",
+        "data-mapping": "pathname",
+        "data-strict": "1",
+        "data-reactions-enabled": "1",
+        "data-emit-metadata": "0",
+        "data-input-position": "top",
+        "data-theme": siteTheme(),
+        "data-lang": "en",
+        "data-loading": "lazy",
+        "crossorigin": "anonymous"
+      };
+      for (var k in attrs) s.setAttribute(k, attrs[k]);
+      s.async = true;
+      document.getElementById("comments").appendChild(s);
+
+      // Follow the dark-mode toggle after load.
+      new MutationObserver(function () {
+        var frame = document.querySelector("iframe.giscus-frame");
+        if (!frame) return;
+        frame.contentWindow.postMessage(
+          { giscus: { setConfig: { theme: siteTheme() } } },
+          "https://giscus.app");
+      }).observe(document.documentElement,
+        { attributes: true, attributeFilter: ["data-theme"] });
+    })();
+    </script>
+  
+    
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      <a href="https://github.com/mbottoni/mbottoni.github.io/edit/master/content/posts/2026-12-27-kaggle-post-mortem.dj">
+        <svg class="icon"><use href="/assets/icons.svg#edit"/></svg>
+        Fix typo
+      </a>
+      <a href="/feed.xml">
+        <svg class="icon"><use href="/assets/icons.svg#rss"/></svg>
+        Subscribe
+      </a>
+      <a href="mailto:maruanbakriottoni@gmail.com">
+        <svg class="icon"><use href="/assets/icons.svg#email"/></svg>
+        Get in touch
+      </a>
+      <a href="https://github.com/mbottoni">
+        <svg class="icon"><use href="/assets/icons.svg#github"/></svg>
+        mbottoni
+      </a>
+    </p>
+  </footer>
+  <script defer src="/css/katex/katex.min.js"></script>
+  <script defer src="/css/katex/contrib/auto-render.min.js"></script>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default' });
+  </script>
+  <script>
+    (function () {
+      var btn = document.querySelector(".theme-toggle");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark"
+            ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("theme", next); } catch (e) {}
+        });
+      }
+
+      // Mobile nav toggle (JS-driven: reliable on iOS, unlike a hidden checkbox)
+      var burger = document.querySelector(".nav-burger");
+      var navbar = document.querySelector(".navbar");
+      if (burger && navbar) {
+        burger.addEventListener("click", function () {
+          var open = navbar.classList.toggle("nav-open");
+          burger.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+
+      // Nav dropdowns are <details>: they open without JS; this closes them
+      // on an outside click or Escape.
+      var menus = document.querySelectorAll(".nav-menu");
+      document.addEventListener("click", function (e) {
+        menus.forEach(function (m) {
+          if (m.open && !m.contains(e.target)) m.open = false;
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        menus.forEach(function (m) {
+          if (!m.open) return;
+          m.open = false;
+          m.querySelector("summary").focus();
+        });
+      });
+    })();
+
+    function unwrapPlainSpans(root) {
+      for (const span of root.querySelectorAll("span")) {
+        if (!(span instanceof HTMLElement)) continue;
+        // Widgets build their own DOM and style their spans.
+        if (span.closest(".widget")) continue;
+        if (span.attributes.length === 0 && span.childElementCount === 0) {
+          span.replaceWith(document.createTextNode(span.textContent || ""));
+        }
+      }
+      root.normalize();
+    }
+
+    function addCopyButtons() {
+      document.querySelectorAll('figure.code-block').forEach(block => {
+        if (block.querySelector('.copy-button')) return;
+        const button = document.createElement('button');
+        button.className = 'copy-button';
+        button.textContent = 'Copy';
+        button.addEventListener('click', () => {
+          const code = block.querySelector('code')?.innerText || '';
+          navigator.clipboard.writeText(code).then(() => {
+            button.textContent = 'Copied!';
+            setTimeout(() => button.textContent = 'Copy', 2000);
+          });
+        });
+        block.appendChild(button);
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      unwrapPlainSpans(document.querySelector("main") || document.body);
+      addCopyButtons();
+      let attempts = 0;
+      const maxAttempts = 40;
+      const renderMath = () => {
+        if (typeof renderMathInElement === "function") {
+          try {
+            renderMathInElement(document.body, {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false },
+                { left: "\\(", right: "\\)", display: false },
+                { left: "\\[", right: "\\]", display: true },
+              ],
+              throwOnError: false,
+              ignoredTags: [
+                "script", "noscript", "style", "textarea",
+                "pre", "code", "option"
+              ],
+              ignoredClasses: ["code-block", "hljs"],
+            });
+          } catch (e) {
+            console.error("Math rendering error:", e);
+          }
+        } else if (attempts < maxAttempts) {
+          attempts += 1;
+          setTimeout(renderMath, 75);
+        }
+      };
+      renderMath();
+    });
+  </script>
+  <script>
+(function () {
+  var bar = document.querySelector(".reading-progress__bar");
+  var article = document.querySelector("article");
+  if (bar && article) {
+    var update = function () {
+      var top = article.offsetTop;
+      var h = article.offsetHeight - window.innerHeight;
+      var p = h > 0 ? (window.scrollY - top) / h : 1;
+      bar.style.transform = "scaleX(" + Math.min(1, Math.max(0, p)) + ")";
+    };
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+
+  var toc = document.querySelector(".toc");
+  if (!toc || !("IntersectionObserver" in window)) return;
+  var links = {};
+  toc.querySelectorAll("a[href^='#']").forEach(function (a) {
+    links[decodeURIComponent(a.getAttribute("href").slice(1))] = a;
+  });
+  var ids = Object.keys(links);
+  if (!ids.length) return;
+  var visible = {};
+  var setActive = function () {
+    var first = null;
+    for (var i = 0; i < ids.length; i++) {
+      if (visible[ids[i]]) { first = ids[i]; break; }
+    }
+    ids.forEach(function (id) {
+      links[id].classList.toggle("active", id === first);
+    });
+  };
+  var obs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+    setActive();
+  }, { rootMargin: "-10% 0px -70% 0px", threshold: 0 });
+  ids.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) obs.observe(el);
+  });
+})();
+</script>
+</body>
+
+</html>

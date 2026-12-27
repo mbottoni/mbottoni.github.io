@@ -1,0 +1,780 @@
+
+<!DOCTYPE html>
+<html lang='en-US'>
+<head>
+  <meta charset='utf-8'>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fisher-Rao vs KL: when does a bounded distance beat a divergence?</title>
+  <meta name="description" content="Almost every loss that compares two probability distributions uses the KL divergence: t-SNE,
+the VAE, cross-entropy, distillation. Information geometry offers something that looks
+better on paper, the Fisher-Rao distance: a true distance, symmetric, and bounded. I wanted
+to know if swapping one for the other changes anything in practice, so I ran the comparison
+with paired seeds and significance tests. The code and the full report are in
+fisher-rao-ml.">
+  <meta name="author" content="Maruan Bakri Ottoni">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Fisher-Rao vs KL: when does a bounded distance beat a divergence?">
+  <meta property="og:description" content="Almost every loss that compares two probability distributions uses the KL divergence: t-SNE,
+the VAE, cross-entropy, distillation. Information geometry offers something that looks
+better on paper, the Fisher-Rao distance: a true distance, symmetric, and bounded. I wanted
+to know if swapping one for the other changes anything in practice, so I ran the comparison
+with paired seeds and significance tests. The code and the full report are in
+fisher-rao-ml.">
+  <meta property="og:url" content="https://mbottoni.github.io/2026/12/27/fisher-rao.html">
+  <meta property="og:image" content="/assets/foundations/fisher_rao_hero.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Fisher-Rao vs KL: when does a bounded distance beat a divergence?">
+  <meta name="twitter:description" content="Almost every loss that compares two probability distributions uses the KL divergence: t-SNE,
+the VAE, cross-entropy, distillation. Information geometry offers something that looks
+better on paper, the Fisher-Rao distance: a true distance, symmetric, and bounded. I wanted
+to know if swapping one for the other changes anything in practice, so I ran the comparison
+with paired seeds and significance tests. The code and the full report are in
+fisher-rao-ml.">
+  <meta name="twitter:image" content="/assets/foundations/fisher_rao_hero.png">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://mbottoni.github.io/2026/12/27/fisher-rao.html">
+  <link rel="alternate" type="application/rss+xml" title="mbottoni" href="https://mbottoni.github.io/feed.xml">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+  @font-face {
+    font-family: 'Open Sans'; src: url('/css/OpenSans-300-Normal.woff2') format('woff2');
+    font-weight: 300; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono'; src: url('/css/JetBrainsMono-400-Normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono'; src: url('/css/JetBrainsMono-700-Normal.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-400-Normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-400-Italic.woff2') format('woff2');
+    font-weight: 400; font-style: italic; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-700-Normal.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+  }
+  @font-face {
+    font-family: 'EB Garamond'; src: url('/css/EBGaramond-700-Italic.woff2') format('woff2');
+    font-weight: 700; font-style: italic; font-display: swap;
+  }
+  </style>
+
+  <link rel="stylesheet" href="/css/main.css">
+  
+  <link rel="stylesheet" href="/css/katex/katex.min.css">
+</head>
+
+<body>
+  <header class="site-header">
+    <nav class="navbar">
+      <a class="brand" href="/">mbottoni</a>
+      <button type="button" class="nav-burger" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+        <span class="bar"></span><span class="bar"></span><span class="bar"></span>
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="/">Blog</a><a href="/projects.html">Projects</a><a href="/archive.html">Archive</a><a href="/map.html">Map</a><a href="/about.html">About</a><a href="/resume.pdf">Resume</a><a href="/reading.html">Reading</a><a href="/arcade.html">Arcade</a><details class="nav-menu">
+          <summary aria-label="Data sites" title="Data sites"></summary>
+          <div class="nav-menu-list"><a href="https://mbottoni.github.io/political-eye/"><span class="nav-menu-label">Political Eye <span aria-hidden="true">↗</span></span><span class="nav-menu-note">Brazilian politics and public money</span></a><a href="https://mbottoni.github.io/b3-radar/"><span class="nav-menu-label">B3 Radar <span aria-hidden="true">↗</span></span><span class="nav-menu-note">Daily screen of Brazilian stocks</span></a></div>
+        </details>
+        <a class="nav-icon" href="/search.html" aria-label="Search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm5 12 4 4"/></svg></a>
+        <button class="nav-icon theme-toggle" type="button" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+  
+      <div class="reading-progress" aria-hidden="true"><div class="reading-progress__bar"></div></div>
+      <div class="theme-banner">
+        <span>Filed under</span>
+        <a class="theme-pill" href="/themes/foundations.html">
+          Math, Physics &amp; Foundations
+        </a>
+        <span class="post-meta"><time datetime="2026-12-27">Dec 27, 2026</time> · 12 min read</span>
+      </div>
+      
+      <p class="prereq-line">
+      <span class="prereq-line__label">Before reading this</span>
+      <a href="/2024/09/17/divergences.html">Some common divergences</a>
+    </p>
+      
+    <details class="toc" open>
+      <summary>Contents</summary>
+      <ul><li class="toc-l2"><a href="#Two-ways-to-compare-distributions">Two ways to compare distributions</a></li><li class="toc-l2"><a href="#Where-they-differ-obeying-a-wrong-target">Where they differ: obeying a wrong target</a></li><li class="toc-l2"><a href="#Model-1-t-SNE-with-a-swappable-loss">Model 1: t-SNE with a swappable loss</a></li><li class="toc-l3"><a href="#Clean-targets-KL-wins-by-a-little">Clean targets: KL wins, by a little</a></li><li class="toc-l3"><a href="#The-stress-test-put-mistakes-in-the-target">The stress test: put mistakes in the target</a></li><li class="toc-l2"><a href="#It-is-not-the-geometry">It is not the geometry</a></li><li class="toc-l3"><a href="#A-boundary-on-the-claim">A boundary on the claim</a></li><li class="toc-l2"><a href="#Model-2-a-VAE-with-a-Fisher-Rao-regulariser">Model 2: a VAE with a Fisher-Rao regulariser</a></li><li class="toc-l2"><a href="#Does-the-mechanism-transfer-Soft-labels">Does the mechanism transfer? Soft labels</a></li><li class="toc-l2"><a href="#What-I-take-from-this">What I take from this</a></li><li class="toc-l2"><a href="#references">References</a></li></ul>
+    </details>
+  
+      <article >
+
+    <h1 id="Fisher-Rao-vs-KL-when-does-a-bounded-distance-beat-a-divergence">
+    <a href="#Fisher-Rao-vs-KL-when-does-a-bounded-distance-beat-a-divergence"><span>Fisher-Rao vs KL: when does a bounded distance beat a divergence?</span> <time datetime="2026-12-27">Dec 27, 2026</time></a>
+    </h1>
+
+<figure>
+
+<img alt="" src="/assets/foundations/fisher_rao_hero.png">
+</figure>
+<p><span>Almost every loss that compares two probability distributions uses the KL divergence: t-SNE,</span>
+<span>the VAE, cross-entropy, distillation. Information geometry offers something that looks</span>
+<span>better on paper, the Fisher-Rao distance: a true distance, symmetric, and bounded. I wanted</span>
+<span>to know if swapping one for the other changes anything in practice, so I ran the comparison</span>
+<span>with paired seeds and significance tests. The code and the full report are in</span>
+<a href="https://github.com/mbottoni/fisher-rao-ml"><span>fisher-rao-ml</span></a><span>.</span></p>
+<p><span>The answer is narrow, and I think more useful for it:</span></p>
+<ul>
+<li>
+<span>On clean data, </span><strong><strong><span>KL is still the better default</span></strong></strong><span>. Fisher-Rao gives slightly worse cluster</span>
+<span>separation and no gain anywhere else.</span>
+</li>
+<li>
+<span>When the </span><em><span>target</span></em><span> distribution contains confident mistakes, </span><strong><strong><span>Fisher-Rao is clearly more</span>
+<span>robust</span></strong></strong><span>: it beat KL in 47 of 48 test cells on the main metric.</span>
+</li>
+<li>
+<span>That robustness </span><strong><strong><span>does not belong to Fisher-Rao</span></strong></strong><span>. Jensen-Shannon and Hellinger do just as</span>
+<span>well. What matters is that the loss is bounded and symmetric.</span>
+</li>
+<li>
+<span>In a VAE, replacing the KL term with Fisher-Rao made no reliable difference.</span>
+</li>
+</ul>
+<hr>
+<section id="Two-ways-to-compare-distributions">
+
+    <h2>
+    <a href="#Two-ways-to-compare-distributions"><span>Two ways to compare distributions</span> </a><a class="heading-anchor" href="#Two-ways-to-compare-distributions" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>Take two distributions $p$ and $q$ over $n$ outcomes. The KL divergence</span>
+<span>(see </span><a href="/2024/09/17/divergences.html"><span>the divergences post</span></a><span>) is</span></p>
+<p><span>$$\mathrm{KL}(p \,\|\, q) = \sum_i p_i \log \frac{p_i}{q_i}$$</span></p>
+<p><span>It is not symmetric, it does not satisfy the triangle inequality, and it has no upper limit:</span>
+<span>if $q_i \to 0$ somewhere that $p_i &gt; 0$, it goes to infinity.</span></p>
+<p>The Fisher-Rao distance<sup class="cite">[<a id="cite-1" href="#ref-1" title="C. Radhakrishna Rao. Information and the accuracy attainable in the estimation of statistical parameters. Bulletin of the Calcutta Mathematical Society, 1945.">1</a>]</sup> starts from a different idea. Treat the set of all
+<span>distributions as a curved surface, measure length on it with the Fisher information, and</span>
+<span>define the distance between two distributions as the length of the shortest path. For</span>
+discrete distributions there is a simple way to see that surface<sup class="cite">[<a id="cite-2" href="#ref-2" title="Frank Nielsen. An elementary introduction to information geometry. Entropy, 2020.">2</a>]</sup>. Take the
+<span>square root of every probability:</span></p>
+<p><span>$$p = (p_1, \dots, p_n) \;\longmapsto\; \sqrt{p} = (\sqrt{p_1}, \dots, \sqrt{p_n})$$</span></p>
+<p><span>Since $\sum_i (\sqrt{p_i})^2 = 1$, the point $\sqrt{p}$ lies on the unit sphere. The shortest</span>
+<span>path between two points on a sphere is an arc of a great circle, and its length is the angle</span>
+<span>between them. The Fisher-Rao distance is twice that angle:</span></p>
+<p><span>$$d_{\mathrm{FR}}(p, q) = 2 \arccos\Big( \sum_i \sqrt{p_i \, q_i} \Big)$$</span></p>
+<p><span>The figure at the top shows this for a coin. On the left, the two distributions sit on a</span>
+<span>straight segment. On the right, after the square-root map, they sit on a quarter circle and</span>
+<span>the Fisher-Rao distance is the thick arc. Three properties follow directly from the picture:</span></p>
+<ol>
+<li>
+<strong><strong><span>Symmetric.</span></strong></strong><span> The arc from $\sqrt{p}$ to $\sqrt{q}$ is the arc from $\sqrt{q}$ to</span>
+<span>$\sqrt{p}$. For the two coins in the figure, KL gives 1.15 one way and 1.36 the other.</span>
+</li>
+<li>
+<strong><strong><span>A real distance.</span></strong></strong><span> Arc length on a sphere satisfies the triangle inequality.</span>
+</li>
+<li>
+<strong><strong><span>Bounded.</span></strong></strong><span> All coordinates are non-negative, so the angle is at most $\pi/2$ and</span>
+<span>$d_{\mathrm{FR}} \le \pi$.</span>
+</li>
+</ol>
+<p><span>The two are not strangers. For distributions that are close together they agree:</span></p>
+<p><span>$$d_{\mathrm{FR}}(p, q)^2 \approx 2\, \mathrm{KL}(p \,\|\, q) \quad \text{when } q \approx p$$</span></p>
+<p><span>They only differ when $p$ and $q$ are far apart, and that is where the question becomes</span>
+<span>interesting.</span></p>
+<hr>
+</section>
+<section id="Where-they-differ-obeying-a-wrong-target">
+
+    <h2>
+    <a href="#Where-they-differ-obeying-a-wrong-target"><span>Where they differ: obeying a wrong target</span> </a><a class="heading-anchor" href="#Where-they-differ-obeying-a-wrong-target" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>Suppose the target $p$ is partly wrong. In t-SNE terms: the target says two points are</span>
+<span>neighbours when they are not. Call that pair a false edge. The target puts mass $\alpha$ on</span>
+<span>it, and the model currently puts a much smaller mass $u$ on it, because the rest of the data</span>
+<span>says these points do not belong together. How hard does each loss pull the model towards the</span>
+<span>wrong answer?</span></p>
+<p><span>Reduce the problem to two bins, the false edge and everything else: $p = (\alpha, 1-\alpha)$</span>
+<span>and $q = (u, 1-u)$. Then</span></p>
+<p><span>$$\left| \frac{\partial\, \mathrm{KL}}{\partial u} \right| = \left| -\frac{\alpha}{u} + \frac{1-\alpha}{1-u} \right| \sim \frac{1}{u},
+\qquad
+\left| \frac{\partial\, d_{\mathrm{FR}}^2}{\partial u} \right| \sim \frac{1}{\sqrt{u}}
+\qquad \text{as } u \to 0$$</span></p>
+
+<figure>
+<figcaption class="title">A false edge with target mass α = 0.05. Left: the loss for ignoring it. KL keeps growing as the model's mass u shrinks; Fisher-Rao squared flattens out near 0.2. Right: the size of the gradient. At u = 10⁻⁶ KL pulls about 55 times harder.</figcaption>
+
+<img alt="" src="/assets/foundations/fisher_rao_pressure.png">
+</figure>
+<p><span>KL treats every confident entry in the target as an obligation: the more the model ignores</span>
+<span>it, the harder KL pulls, without limit. Fisher-Rao also pulls, but the pull grows much more</span>
+<span>slowly and the total penalty for ignoring the edge is capped. You can check both rates</span>
+<span>yourself:</span></p>
+
+<figure class="code-block runnable" data-lang="python">
+
+
+<pre><code><span class="line"><span class="hl-keyword">import</span> numpy <span class="hl-keyword">as</span> np</span>
+<span class="line"></span>
+<span class="line">alpha = <span class="hl-number">0.05</span>                      <span class="hl-comment"># mass the wrong target puts on the false edge</span></span>
+<span class="line"></span>
+<span class="line"><span class="hl-keyword">def</span> <span class="hl-title function_">kl</span>(<span class="hl-params">u</span>):</span>
+<span class="line">    <span class="hl-keyword">return</span> alpha * np.log(alpha / u) + (<span class="hl-number">1</span> - alpha) * np.log((<span class="hl-number">1</span> - alpha) / (<span class="hl-number">1</span> - u))</span>
+<span class="line"></span>
+<span class="line"><span class="hl-keyword">def</span> <span class="hl-title function_">fr2</span>(<span class="hl-params">u</span>):</span>
+<span class="line">    <span class="hl-keyword">return</span> (<span class="hl-number">2</span> * np.arccos(np.sqrt(alpha * u) + np.sqrt((<span class="hl-number">1</span> - alpha) * (<span class="hl-number">1</span> - u)))) ** <span class="hl-number">2</span></span>
+<span class="line"></span>
+<span class="line"><span class="hl-keyword">def</span> <span class="hl-title function_">grad</span>(<span class="hl-params">f, u, h=<span class="hl-number">1e-4</span></span>):           <span class="hl-comment"># central difference, relative step</span></span>
+<span class="line">    <span class="hl-keyword">return</span> (f(u * (<span class="hl-number">1</span> + h)) - f(u * (<span class="hl-number">1</span> - h))) / (<span class="hl-number">2</span> * u * h)</span>
+<span class="line"></span>
+<span class="line"><span class="hl-built_in">print</span>(<span class="hl-string">f&quot;<span class="hl-subst">{<span class="hl-string">&#x27;u&#x27;</span>:&gt;<span class="hl-number">8</span>}</span> <span class="hl-subst">{<span class="hl-string">&#x27;KL&#x27;</span>:&gt;<span class="hl-number">8</span>}</span> <span class="hl-subst">{<span class="hl-string">&#x27;FR^2&#x27;</span>:&gt;<span class="hl-number">8</span>}</span> <span class="hl-subst">{<span class="hl-string">&#x27;|dKL/du|&#x27;</span>:&gt;<span class="hl-number">10</span>}</span> <span class="hl-subst">{<span class="hl-string">&#x27;|dFR^2/du|&#x27;</span>:&gt;<span class="hl-number">11</span>}</span>&quot;</span>)</span>
+<span class="line"><span class="hl-keyword">for</span> u <span class="hl-keyword">in</span> [<span class="hl-number">1e-2</span>, <span class="hl-number">1e-3</span>, <span class="hl-number">1e-4</span>, <span class="hl-number">1e-5</span>, <span class="hl-number">1e-6</span>]:</span>
+<span class="line">    <span class="hl-built_in">print</span>(<span class="hl-string">f&quot;<span class="hl-subst">{u:<span class="hl-number">8.0</span>e}</span> <span class="hl-subst">{kl(u):<span class="hl-number">8.3</span>f}</span> <span class="hl-subst">{fr2(u):<span class="hl-number">8.3</span>f}</span> <span class="hl-subst">{<span class="hl-built_in">abs</span>(grad(kl, u)):<span class="hl-number">10.1</span>f}</span> <span class="hl-subst">{<span class="hl-built_in">abs</span>(grad(fr2, u)):<span class="hl-number">11.1</span>f}</span>&quot;</span>)</span></code></pre>
+
+<textarea class="run-source" hidden spellcheck="false">import numpy as np
+
+alpha = 0.05                      # mass the wrong target puts on the false edge
+
+def kl(u):
+    return alpha * np.log(alpha / u) + (1 - alpha) * np.log((1 - alpha) / (1 - u))
+
+def fr2(u):
+    return (2 * np.arccos(np.sqrt(alpha * u) + np.sqrt((1 - alpha) * (1 - u)))) ** 2
+
+def grad(f, u, h=1e-4):           # central difference, relative step
+    return (f(u * (1 + h)) - f(u * (1 - h))) / (2 * u * h)
+
+print(f&quot;{'u':&gt;8} {'KL':&gt;8} {'FR^2':&gt;8} {'|dKL/du|':&gt;10} {'|dFR^2/du|':&gt;11}&quot;)
+for u in [1e-2, 1e-3, 1e-4, 1e-5, 1e-6]:
+    print(f&quot;{u:8.0e} {kl(u):8.3f} {fr2(u):8.3f} {abs(grad(kl, u)):10.1f} {abs(grad(fr2, u)):11.1f}&quot;)
+</textarea>
+<div class="run-bar">
+<button type="button" class="widget-btn run-btn">Run</button>
+<button type="button" class="widget-btn run-edit">Edit</button>
+<span class="run-status muted"></span>
+</div>
+<pre class="run-output" hidden></pre>
+<noscript><p class="widget-fallback">This snippet can be run in the browser with JavaScript enabled.</p></noscript>
+</figure>
+<p><span>Each time $u$ drops by 10, the KL gradient grows by 10 and the Fisher-Rao gradient by about</span>
+<span>$\sqrt{10} \approx 3.2$.</span></p>
+<p><span>This cuts both ways, and it predicts the whole experiment. If the target is right, KL</span>&rsquo;<span>s</span>
+<span>insistence is what you want. If the target is wrong, it is what hurts you.</span></p>
+<hr>
+</section>
+<section id="Model-1-t-SNE-with-a-swappable-loss">
+
+    <h2>
+    <a href="#Model-1-t-SNE-with-a-swappable-loss"><span>Model 1: t-SNE with a swappable loss</span> </a><a class="heading-anchor" href="#Model-1-t-SNE-with-a-swappable-loss" aria-label="Link to this section">#</a>
+    </h2>
+<p>t-SNE<sup class="cite">[<a id="cite-3" href="#ref-3" title="Laurens van der Maaten and Geoffrey Hinton. Visualizing Data using t-SNE. Journal of Machine Learning Research, 2008.">3</a>]</sup> places points in 2D so that neighbours stay neighbours. It builds two
+<span>distributions over all pairs of points $(i, j)$:</span></p>
+<p><span>$$P_{ij} \propto \exp\!\big(-\|x_i - x_j\|^2 / 2\sigma^2\big),
+\qquad
+Q_{ij} \propto \big(1 + \|y_i - y_j\|^2\big)^{-1}$$</span></p>
+<p><span>$P$ comes from the original high-dimensional points $x$ and is fixed. $Q$ comes from the 2D</span>
+<span>positions $y$ and is what we optimise. Standard t-SNE minimises $\mathrm{KL}(P \,\|\, Q)$. My</span>
+<span>variant minimises $d_{\mathrm{FR}}(P, Q)^2$ and changes nothing else: same $P$, same</span>
+<span>initial positions, same optimiser (Adam), same number of steps. Everything is one PyTorch</span>
+<span>module with a switch, and autograd handles the $\arccos$.</span></p>
+<p><span>To compare them I only use metrics that do not depend on the loss:</span></p>
+<ul>
+<li>
+<strong><strong><span>Trustworthiness</span></strong></strong><span>: are the neighbours in 2D real neighbours in the original space?</span>
+</li>
+<li>
+<strong><strong><span>Neighbourhood recall</span></strong></strong><span>: what share of the original 10 nearest neighbours survive in 2D?</span>
+</li>
+<li>
+<strong><strong><span>Silhouette</span></strong></strong><span>: how well separated are the labelled clusters in 2D?</span>
+</li>
+<li>
+<strong><strong><span>kNN accuracy</span></strong></strong><span>: can a 5-nearest-neighbour classifier read the labels from the 2D points?</span>
+</li>
+</ul>
+<p><span>Every comparison is paired: both losses see the same seed, and I test the differences with a</span>
+<span>Wilcoxon signed-rank test.</span></p>
+<section id="Clean-targets-KL-wins-by-a-little">
+
+    <h3>
+    <a href="#Clean-targets-KL-wins-by-a-little"><span>Clean targets: KL wins, by a little</span> </a><a class="heading-anchor" href="#Clean-targets-KL-wins-by-a-little" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>On three datasets (Gaussian blobs, sklearn digits, MNIST), with and without Gaussian noise</span>
+<span>added to the features, the two losses are indistinguishable on trustworthiness, recall and</span>
+<span>kNN accuracy. On silhouette KL is ahead: by up to 0.06 on blobs and about 0.01 on digits,</span>
+<span>significant in 7 of those 10 cells (10 seeds each).</span></p>
+<p><span>This matches the gradient picture. Good cluster separation needs the loss to push</span>
+<span>non-neighbours far apart and pull neighbours tight, and KL</span>&rsquo;<span>s unlimited pull does that more</span>
+<span>aggressively. Near the optimum, where $Q \approx P$, the two losses are the same to second</span>
+<span>order, which is why the neighbourhood metrics do not move.</span></p>
+<p><span>One caveat: when I replaced my single global bandwidth $\sigma$ with standard per-point</span>
+<span>perplexity tuning (5 seeds), the silhouette gap reversed on blobs, where Fisher-Rao came out</span>
+<span>about 0.03 ahead, and widened to 0.03</span>&ndash;<span>0.08 in KL</span>&rsquo;<span>s favour on digits and MNIST. So </span>&ldquo;<span>KL wins on</span>
+<span>clean data</span>&rdquo;<span> holds on the image datasets and is not a law.</span></p>
+</section>
+<section id="The-stress-test-put-mistakes-in-the-target">
+
+    <h3>
+    <a href="#The-stress-test-put-mistakes-in-the-target"><span>The stress test: put mistakes in the target</span> </a><a class="heading-anchor" href="#The-stress-test-put-mistakes-in-the-target" aria-label="Link to this section">#</a>
+    </h3>
+
+<figure>
+<figcaption class="title">The protocol. Both losses are trained on the corrupted target and scored against the clean one.</figcaption>
+
+<img alt="" src="/assets/foundations/fisher_rao_protocol.png">
+</figure>
+<p><span>To test the regime where KL should suffer, I corrupt the target itself. Start from the clean</span>
+<span>affinities, add probability mass to pairs of points from </span><em><span>different</span></em><span> classes, renormalise, and</span>
+<span>train on that. Then score the embedding against the clean data. The false edges come in four</span>
+<span>patterns: random pairs (uniform), one point wrongly tied to many others (hub), two whole</span>
+<span>classes wrongly tied together (block), and the closest cross-class pairs (boundary).</span></p>
+
+<figure>
+<figcaption class="title">Mean over 2 datasets and 4 corruption patterns, 10 paired seeds each. Left: the share of injected false edges that end up as nearest neighbours in the embedding. KL keeps about 39% of them, Fisher-Rao about 22%. Middle and right: as corruption grows, KL loses the clean structure two to four times faster.</figcaption>
+
+<img alt="" src="/assets/foundations/fisher_rao_stress.png">
+</figure>
+<p><span>Across the 48 cells with non-zero corruption (2 datasets × 4 patterns × 6 levels):</span></p>
+<table>
+<tr>
+<th><span>Metric</span></th>
+<th><span>Cells where Fisher-Rao beats KL</span></th>
+<th><span>Of those, $p &lt; 0.05$</span></th>
+</tr>
+<tr>
+<td><span>False edges kept as neighbours</span></td>
+<td><span>47 / 48</span></td>
+<td><span>42</span></td>
+</tr>
+<tr>
+<td><span>Embedding mass on false edges</span></td>
+<td><span>48 / 48</span></td>
+<td><span>48</span></td>
+</tr>
+<tr>
+<td><span>Trustworthiness</span></td>
+<td><span>46 / 48</span></td>
+<td><span>39</span></td>
+</tr>
+<tr>
+<td><span>Recall of clean neighbours</span></td>
+<td><span>42 / 48</span></td>
+<td><span>33</span></td>
+</tr>
+</table>
+<p><span>This is the regime the two-bin analysis pointed to. KL faithfully pulls the false pairs</span>
+<span>together. Fisher-Rao gives up on them sooner and keeps more of the true structure.</span></p>
+<hr>
+</section>
+</section>
+<section id="It-is-not-the-geometry">
+
+    <h2>
+    <a href="#It-is-not-the-geometry"><span>It is not the geometry</span> </a><a class="heading-anchor" href="#It-is-not-the-geometry" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>The obvious next question: is this about the sphere, or just about being bounded? I reran the</span>
+<span>same 48 cells with other losses.</span></p>
+
+<figure>
+<figcaption class="title">Number of cells (out of 48) where each loss beats KL. Higher is better in every column.</figcaption>
+
+<img alt="" src="/assets/foundations/fisher_rao_wins.png">
+</figure>
+<ul>
+<li>
+<strong><strong><span>Jensen-Shannon and Hellinger match Fisher-Rao.</span></strong></strong><span> Both are symmetric and bounded, and</span>
+<span>neither involves a geodesic. Hellinger is the straight chord in the figure at the top of</span>
+<span>this post, where Fisher-Rao is the arc.</span>
+</li>
+<li>
+<strong><strong><span>Smoothing KL does almost nothing.</span></strong></strong><span> Adding a small constant to the target does not remove</span>
+<span>the $1/u$ pull.</span>
+</li>
+<li>
+<strong><strong><span>Capping KL changed nothing at all.</span></strong></strong><span> With the cap I chose, the result was identical to</span>
+<span>plain KL in every cell, so this row says the cap was too loose, not that capping cannot work.</span>
+</li>
+<li>
+<strong><strong><span>A 50/50 mix of Fisher-Rao and KL</span></strong></strong><span> keeps most of the robustness and otherwise behaves</span>
+<span>like Fisher-Rao.</span>
+</li>
+</ul>
+<p><span>So the honest claim is about a class of losses: bounded and symmetric. Fisher-Rao is one</span>
+<span>member, with no measurable edge over the others. (These extra losses ran with 5 seeds instead</span>
+<span>of 10, so I report win counts for them and not p-values.)</span></p>
+<section id="A-boundary-on-the-claim">
+
+    <h3>
+    <a href="#A-boundary-on-the-claim"><span>A boundary on the claim</span> </a><a class="heading-anchor" href="#A-boundary-on-the-claim" aria-label="Link to this section">#</a>
+    </h3>
+<p><span>The result does not carry over to every kind of bad neighbour. In a second test I corrupted</span>
+<span>the k-nearest-neighbour </span><em><span>graph</span></em><span> (replace true neighbours by wrong ones, then normalise) instead</span>
+<span>of adding mass to a dense affinity matrix. There Fisher-Rao beat KL on false edges kept in only</span>
+<span>4 of 27 cells, and in none on recall or trustworthiness. When a wrong edge replaces a right one</span>
+<span>at the same weight, a softer loss weakens the pull on both.</span></p>
+<hr>
+</section>
+</section>
+<section id="Model-2-a-VAE-with-a-Fisher-Rao-regulariser">
+
+    <h2>
+    <a href="#Model-2-a-VAE-with-a-Fisher-Rao-regulariser"><span>Model 2: a VAE with a Fisher-Rao regulariser</span> </a><a class="heading-anchor" href="#Model-2-a-VAE-with-a-Fisher-Rao-regulariser" aria-label="Link to this section">#</a>
+    </h2>
+<p>A VAE<sup class="cite">[<a id="cite-4" href="#ref-4" title="Diederik P. Kingma and Max Welling. Auto-Encoding Variational Bayes. ICLR, 2014.">4</a>]</sup> trains an encoder that maps an input $x$ to a Gaussian
+<span>$q(z \mid x) = \mathcal{N}(\mu, \sigma^2)$ in latent space, and a decoder that reconstructs</span>
+<span>$x$ from a sample $z$. The loss has two terms:</span></p>
+<p><span>$$\mathcal{L} = \underbrace{-\mathbb{E}_{q(z \mid x)} \log p(x \mid z)}_{\text{reconstruction}}
+\;+\; \beta \cdot \underbrace{\mathrm{KL}\big(q(z \mid x) \,\|\, \mathcal{N}(0, 1)\big)}_{\text{keep the latent close to the prior}}$$</span></p>
+<p><span>I replaced the second term with the squared Fisher-Rao distance between the two Gaussians,</span>
+<span>summed over latent dimensions. For one-dimensional Gaussians that distance also has a closed</span>
+<span>form:</span></p>
+<p><span>$$d_{\mathrm{FR}} = \sqrt{2}\; \mathrm{arcosh}\!\left( 1 + \frac{(\mu - \mu_0)^2 + 2(\sigma - \sigma_0)^2}{4\, \sigma\, \sigma_0} \right)$$</span></p>
+<p><span>The geometry here is different. Discrete distributions live on a sphere; Gaussians live on a</span>
+<span>hyperbolic plane, and this distance is </span><em><span>not</span></em><span> bounded. So the argument from the previous</span>
+<span>sections does not apply, and the only question is whether the different coupling of mean and</span>
+<span>variance helps.</span></p>
+<p><span>The model is a small fully connected VAE (one hidden layer of 400 units, 8 latent</span>
+<span>dimensions) on MNIST and Fashion-MNIST. The two regularisers have different scales, so each</span>
+<span>got its own sweep over $\beta$ and I compared the best of each, over 5 seeds.</span></p>
+<table>
+<tr>
+<th><span>Fisher-Rao minus KL</span></th>
+<th><span>Reconstruction BCE / pixel</span></th>
+<th><span>Latent kNN accuracy</span></th>
+</tr>
+<tr>
+<td><span>MNIST</span></td>
+<td><span>+0.0018</span></td>
+<td><span>−0.0016</span></td>
+</tr>
+<tr>
+<td><span>Fashion-MNIST</span></td>
+<td><span>+0.0025</span></td>
+<td><span>+0.0133</span></td>
+</tr>
+</table>
+<p><span>None of the differences reaches $p &lt; 0.05$. Fisher-Rao is a usable VAE regulariser and</span>
+<span>nothing more.</span></p>
+<hr>
+</section>
+<section id="Does-the-mechanism-transfer-Soft-labels">
+
+    <h2>
+    <a href="#Does-the-mechanism-transfer-Soft-labels"><span>Does the mechanism transfer? Soft labels</span> </a><a class="heading-anchor" href="#Does-the-mechanism-transfer-Soft-labels" aria-label="Link to this section">#</a>
+    </h2>
+<p><span>If the story is </span>&ldquo;<span>bounded losses resist confident wrong targets</span>&rdquo;<span>, it should show up outside</span>
+<span>t-SNE. I trained softmax classifiers on digits and MNIST against corrupted soft labels:</span>
+<span>symmetric noise, overconfident wrong labels, and labels smeared onto confusable classes.</span>
+<span>Across 16 corrupted settings Fisher-Rao beat KL on accuracy in 11, on calibration error in 10</span>
+<span>and on Brier score in 13. In a distillation setup with a corrupted teacher the picture is</span>
+<span>mixed: better accuracy in 10 of 16 settings, but better log-likelihood in only 4.</span></p>
+</section>
+<section id="What-I-take-from-this">
+
+    <h2>
+    <a href="#What-I-take-from-this"><span>What I take from this</span> </a><a class="heading-anchor" href="#What-I-take-from-this" aria-label="Link to this section">#</a>
+    </h2>
+<ul>
+<li>
+<strong><strong><span>Keep KL when you trust the target.</span></strong></strong><span> It separates clusters better and it is the loss</span>
+<span>everything else is tuned for.</span>
+</li>
+<li>
+<strong><strong><span>Use a bounded symmetric loss when the target has confident errors</span></strong></strong><span>: noisy affinities,</span>
+<span>noisy soft labels. Jensen-Shannon or Hellinger are as good as Fisher-Rao and simpler.</span>
+</li>
+<li>
+<strong><strong><span>The geometry was the motivation, not the cause.</span></strong></strong><span> I started this project expecting the</span>
+<span>geodesic to matter. The ablation says boundedness does the work.</span>
+</li>
+</ul>
+<p><span>The limits are real. These are small problems (200</span>&ndash;<span>300 points per embedding, a tiny VAE),</span>
+<span>the corruption is synthetic, and I did not use early exaggeration. Each is a reason to expect</span>
+<span>the size of the effect to change at scale, though not, I think, its direction.</span></p>
+<p><span>The figures are drawn by</span>
+<a href="https://github.com/mbottoni/mbottoni.github.io/blob/main/scripts/post-assets/fisher_rao_figs.py"><code>scripts/post-assets/fisher_rao_figs.py</code></a>
+<span>from the result tables in the repository.</span></p>
+</section>
+
+<section class="references" id="references">
+<h2><a href="#references">References</a></h2>
+<ol>
+<li id="ref-1">C. Radhakrishna Rao. <cite>Information and the accuracy attainable in the estimation of statistical parameters</cite>. Bulletin of the Calcutta Mathematical Society, 1945. <a class="ref-back" href="#cite-1" aria-label="Back to citation 1">↩</a></li>
+<li id="ref-2">Frank Nielsen. <cite>An elementary introduction to information geometry</cite>. Entropy, 2020. <a href="https://arxiv.org/abs/1808.08271">arXiv:1808.08271</a>. <a class="ref-back" href="#cite-2" aria-label="Back to citation 2">↩</a></li>
+<li id="ref-3">Laurens van der Maaten and Geoffrey Hinton. <cite>Visualizing Data using t-SNE</cite>. Journal of Machine Learning Research, 2008. <a href="https://www.jmlr.org/papers/v9/vandermaaten08a.html">www.jmlr.org</a>. <a class="ref-back" href="#cite-3" aria-label="Back to citation 3">↩</a></li>
+<li id="ref-4">Diederik P. Kingma and Max Welling. <cite>Auto-Encoding Variational Bayes</cite>. ICLR, 2014. <a href="https://arxiv.org/abs/1312.6114">arXiv:1312.6114</a>. <a class="ref-back" href="#cite-4" aria-label="Back to citation 4">↩</a></li>
+</ol>
+</section>
+</article>
+      <div class="tag-row"><a class="tag" href="/tags/information-theory.html">#information-theory</a><a class="tag" href="/tags/information-geometry.html">#information-geometry</a><a class="tag" href="/tags/probability.html">#probability</a></div>
+      <section class="related">
+        <h2>Related posts</h2>
+        <ul class="related-list">
+          <li>
+              <a href="/2026/01/25/epiplexity.html">From Entropy to Epiplexity</a>
+              <span class="muted"><time datetime="2026-01-25">Jan 25, 2026</time> · Math, Physics &amp; Foundations</span>
+            </li><li>
+              <a href="/2024/09/17/divergences.html">Some common divergences</a>
+              <span class="muted"><time datetime="2024-09-17">Sep 17, 2024</time> · Math, Physics &amp; Foundations</span>
+            </li><li>
+              <a href="/2024/12/23/prob.html">Probability Paradigms</a>
+              <span class="muted"><time datetime="2024-12-23">Dec 23, 2024</time> · Math, Physics &amp; Foundations</span>
+            </li>
+        </ul>
+      </section><nav class="post-nav" aria-label="Chronological">
+        <a class="post-nav__link post-nav__prev" href="/2026/01/27/h-neurons.html">
+          <span class="post-nav__label">← Older</span>
+          <span class="post-nav__title">H-Neurons: Hallucination at the Neuron Level</span>
+        </a>
+        <a class="post-nav__link post-nav__next" href="/2026/12/27/kaggle-post-mortem.html">
+          <span class="post-nav__label">Newer →</span>
+          <span class="post-nav__title">Two Kaggle medals missed by 0.0006 and 0.004, for the same reason</span>
+        </a>
+      </nav><nav class="post-nav post-nav--theme" aria-label="Same theme">
+        <a class="post-nav__link post-nav__prev" href="/2026/01/25/epiplexity.html">
+          <span class="post-nav__label">← Older in theme</span>
+          <span class="post-nav__title">From Entropy to Epiplexity</span>
+        </a>
+        <span class="post-nav__link post-nav__next post-nav__link--empty"></span>
+      </nav>
+      
+    <section class="comments" id="comments">
+      <h2>Comments</h2>
+      <div class="giscus"></div>
+      <noscript><p class="muted">Comments are powered by <a href="https://giscus.app">giscus</a> and need JavaScript.</p></noscript>
+    </section>
+    <script>
+    (function () {
+      // Inject giscus with the theme the site is actually using (the toggle
+      // persists in localStorage), rather than the OS preference.
+      var siteTheme = function () {
+        var t = document.documentElement.getAttribute("data-theme");
+        if (t) return t === "dark" ? "dark" : "light";
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark" : "light";
+      };
+      var s = document.createElement("script");
+      s.src = "https://giscus.app/client.js";
+      var attrs = {
+        "data-repo": "mbottoni/mbottoni.github.io",
+        "data-repo-id": "R_kgDOKv71Lg",
+        "data-category": "General",
+        "data-category-id": "DIC_kwDOKv71Ls4DEBYr",
+        "data-mapping": "pathname",
+        "data-strict": "1",
+        "data-reactions-enabled": "1",
+        "data-emit-metadata": "0",
+        "data-input-position": "top",
+        "data-theme": siteTheme(),
+        "data-lang": "en",
+        "data-loading": "lazy",
+        "crossorigin": "anonymous"
+      };
+      for (var k in attrs) s.setAttribute(k, attrs[k]);
+      s.async = true;
+      document.getElementById("comments").appendChild(s);
+
+      // Follow the dark-mode toggle after load.
+      new MutationObserver(function () {
+        var frame = document.querySelector("iframe.giscus-frame");
+        if (!frame) return;
+        frame.contentWindow.postMessage(
+          { giscus: { setConfig: { theme: siteTheme() } } },
+          "https://giscus.app");
+      }).observe(document.documentElement,
+        { attributes: true, attributeFilter: ["data-theme"] });
+    })();
+    </script>
+  
+    
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      <a href="https://github.com/mbottoni/mbottoni.github.io/edit/master/content/posts/2026-12-27-fisher-rao.dj">
+        <svg class="icon"><use href="/assets/icons.svg#edit"/></svg>
+        Fix typo
+      </a>
+      <a href="/feed.xml">
+        <svg class="icon"><use href="/assets/icons.svg#rss"/></svg>
+        Subscribe
+      </a>
+      <a href="mailto:maruanbakriottoni@gmail.com">
+        <svg class="icon"><use href="/assets/icons.svg#email"/></svg>
+        Get in touch
+      </a>
+      <a href="https://github.com/mbottoni">
+        <svg class="icon"><use href="/assets/icons.svg#github"/></svg>
+        mbottoni
+      </a>
+    </p>
+  </footer>
+  <script defer src="/css/katex/katex.min.js"></script>
+  <script defer src="/css/katex/contrib/auto-render.min.js"></script>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default' });
+  </script>
+  <script>
+    (function () {
+      var btn = document.querySelector(".theme-toggle");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark"
+            ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("theme", next); } catch (e) {}
+        });
+      }
+
+      // Mobile nav toggle (JS-driven: reliable on iOS, unlike a hidden checkbox)
+      var burger = document.querySelector(".nav-burger");
+      var navbar = document.querySelector(".navbar");
+      if (burger && navbar) {
+        burger.addEventListener("click", function () {
+          var open = navbar.classList.toggle("nav-open");
+          burger.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+      }
+
+      // Nav dropdowns are <details>: they open without JS; this closes them
+      // on an outside click or Escape.
+      var menus = document.querySelectorAll(".nav-menu");
+      document.addEventListener("click", function (e) {
+        menus.forEach(function (m) {
+          if (m.open && !m.contains(e.target)) m.open = false;
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        menus.forEach(function (m) {
+          if (!m.open) return;
+          m.open = false;
+          m.querySelector("summary").focus();
+        });
+      });
+    })();
+
+    function unwrapPlainSpans(root) {
+      for (const span of root.querySelectorAll("span")) {
+        if (!(span instanceof HTMLElement)) continue;
+        // Widgets build their own DOM and style their spans.
+        if (span.closest(".widget")) continue;
+        if (span.attributes.length === 0 && span.childElementCount === 0) {
+          span.replaceWith(document.createTextNode(span.textContent || ""));
+        }
+      }
+      root.normalize();
+    }
+
+    function addCopyButtons() {
+      document.querySelectorAll('figure.code-block').forEach(block => {
+        if (block.querySelector('.copy-button')) return;
+        const button = document.createElement('button');
+        button.className = 'copy-button';
+        button.textContent = 'Copy';
+        button.addEventListener('click', () => {
+          const code = block.querySelector('code')?.innerText || '';
+          navigator.clipboard.writeText(code).then(() => {
+            button.textContent = 'Copied!';
+            setTimeout(() => button.textContent = 'Copy', 2000);
+          });
+        });
+        block.appendChild(button);
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      unwrapPlainSpans(document.querySelector("main") || document.body);
+      addCopyButtons();
+      let attempts = 0;
+      const maxAttempts = 40;
+      const renderMath = () => {
+        if (typeof renderMathInElement === "function") {
+          try {
+            renderMathInElement(document.body, {
+              delimiters: [
+                { left: "$$", right: "$$", display: true },
+                { left: "$", right: "$", display: false },
+                { left: "\\(", right: "\\)", display: false },
+                { left: "\\[", right: "\\]", display: true },
+              ],
+              throwOnError: false,
+              ignoredTags: [
+                "script", "noscript", "style", "textarea",
+                "pre", "code", "option"
+              ],
+              ignoredClasses: ["code-block", "hljs"],
+            });
+          } catch (e) {
+            console.error("Math rendering error:", e);
+          }
+        } else if (attempts < maxAttempts) {
+          attempts += 1;
+          setTimeout(renderMath, 75);
+        }
+      };
+      renderMath();
+    });
+  </script>
+  <script defer src="/js/runner.js"></script>
+<script>
+(function () {
+  var bar = document.querySelector(".reading-progress__bar");
+  var article = document.querySelector("article");
+  if (bar && article) {
+    var update = function () {
+      var top = article.offsetTop;
+      var h = article.offsetHeight - window.innerHeight;
+      var p = h > 0 ? (window.scrollY - top) / h : 1;
+      bar.style.transform = "scaleX(" + Math.min(1, Math.max(0, p)) + ")";
+    };
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+  }
+
+  var toc = document.querySelector(".toc");
+  if (!toc || !("IntersectionObserver" in window)) return;
+  var links = {};
+  toc.querySelectorAll("a[href^='#']").forEach(function (a) {
+    links[decodeURIComponent(a.getAttribute("href").slice(1))] = a;
+  });
+  var ids = Object.keys(links);
+  if (!ids.length) return;
+  var visible = {};
+  var setActive = function () {
+    var first = null;
+    for (var i = 0; i < ids.length; i++) {
+      if (visible[ids[i]]) { first = ids[i]; break; }
+    }
+    ids.forEach(function (id) {
+      links[id].classList.toggle("active", id === first);
+    });
+  };
+  var obs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+    setActive();
+  }, { rootMargin: "-10% 0px -70% 0px", threshold: 0 });
+  ids.forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) obs.observe(el);
+  });
+})();
+</script>
+</body>
+
+</html>
