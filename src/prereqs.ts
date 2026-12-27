@@ -20,6 +20,7 @@ export const prereqs: Prereq[] = [
   ["divergences", "vaes"],
   ["kolmogorov", "epiplexity"],
   ["divergences", "epiplexity"],
+  ["divergences", "fisher-rao"],
 
   // Generative modelling: VAEs to diffusion, samplers, guidance and flows.
   ["vaes", "diffusion"],

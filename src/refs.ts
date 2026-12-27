@@ -19,6 +19,38 @@ export type Ref = {
 
 export const refs: Ref[] = [
   {
+    key: "rao1945",
+    authors: ["C. Radhakrishna Rao"],
+    title:
+      "Information and the accuracy attainable in the estimation of statistical parameters",
+    year: 1945,
+    venue: "Bulletin of the Calcutta Mathematical Society",
+  },
+  {
+    key: "nielsen2020",
+    authors: ["Frank Nielsen"],
+    title: "An elementary introduction to information geometry",
+    year: 2020,
+    venue: "Entropy",
+    arxiv: "1808.08271",
+  },
+  {
+    key: "maaten2008",
+    authors: ["Laurens van der Maaten", "Geoffrey Hinton"],
+    title: "Visualizing Data using t-SNE",
+    year: 2008,
+    venue: "Journal of Machine Learning Research",
+    url: "https://www.jmlr.org/papers/v9/vandermaaten08a.html",
+  },
+  {
+    key: "kingma2014",
+    authors: ["Diederik P. Kingma", "Max Welling"],
+    title: "Auto-Encoding Variational Bayes",
+    year: 2014,
+    venue: "ICLR",
+    arxiv: "1312.6114",
+  },
+  {
     key: "frankle2019",
     authors: ["Jonathan Frankle", "Michael Carbin"],
     title:

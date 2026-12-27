@@ -1,0 +1,296 @@
+
+# Fisher-Rao vs KL: when does a bounded distance beat a divergence?
+
+![](/assets/foundations/fisher_rao_hero.png)
+
+Almost every loss that compares two probability distributions uses the KL divergence: t-SNE,
+the VAE, cross-entropy, distillation. Information geometry offers something that looks
+better on paper, the Fisher-Rao distance: a true distance, symmetric, and bounded. I wanted
+to know if swapping one for the other changes anything in practice, so I ran the comparison
+with paired seeds and significance tests. The code and the full report are in
+[fisher-rao-ml](https://github.com/mbottoni/fisher-rao-ml).
+
+The answer is narrow, and I think more useful for it:
+
+- On clean data, **KL is still the better default**. Fisher-Rao gives slightly worse cluster
+  separation and no gain anywhere else.
+- When the _target_ distribution contains confident mistakes, **Fisher-Rao is clearly more
+  robust**: it beat KL in 47 of 48 test cells on the main metric.
+- That robustness **does not belong to Fisher-Rao**. Jensen-Shannon and Hellinger do just as
+  well. What matters is that the loss is bounded and symmetric.
+- In a VAE, replacing the KL term with Fisher-Rao made no reliable difference.
+
+---
+
+## Two ways to compare distributions
+
+Take two distributions $p$ and $q$ over $n$ outcomes. The KL divergence
+(see [the divergences post](/2024/09/17/divergences.html)) is
+
+$$
+\mathrm{KL}(p \,\|\, q) = \sum_i p_i \log \frac{p_i}{q_i}
+$$
+
+It is not symmetric, it does not satisfy the triangle inequality, and it has no upper limit:
+if $q_i \to 0$ somewhere that $p_i > 0$, it goes to infinity.
+
+The Fisher-Rao distance [@rao1945] starts from a different idea. Treat the set of all
+distributions as a curved surface, measure length on it with the Fisher information, and
+define the distance between two distributions as the length of the shortest path. For
+discrete distributions there is a simple way to see that surface [@nielsen2020]. Take the
+square root of every probability:
+
+$$
+p = (p_1, \dots, p_n) \;\longmapsto\; \sqrt{p} = (\sqrt{p_1}, \dots, \sqrt{p_n})
+$$
+
+Since $\sum_i (\sqrt{p_i})^2 = 1$, the point $\sqrt{p}$ lies on the unit sphere. The shortest
+path between two points on a sphere is an arc of a great circle, and its length is the angle
+between them. The Fisher-Rao distance is twice that angle:
+
+$$
+d_{\mathrm{FR}}(p, q) = 2 \arccos\Big( \sum_i \sqrt{p_i \, q_i} \Big)
+$$
+
+The figure at the top shows this for a coin. On the left, the two distributions sit on a
+straight segment. On the right, after the square-root map, they sit on a quarter circle and
+the Fisher-Rao distance is the thick arc. Three properties follow directly from the picture:
+
+1. **Symmetric.** The arc from $\sqrt{p}$ to $\sqrt{q}$ is the arc from $\sqrt{q}$ to
+   $\sqrt{p}$. For the two coins in the figure, KL gives 1.15 one way and 1.36 the other.
+2. **A real distance.** Arc length on a sphere satisfies the triangle inequality.
+3. **Bounded.** All coordinates are non-negative, so the angle is at most $\pi/2$ and
+   $d_{\mathrm{FR}} \le \pi$.
+
+The two are not strangers. For distributions that are close together they agree:
+
+$$
+d_{\mathrm{FR}}(p, q)^2 \approx 2\, \mathrm{KL}(p \,\|\, q) \quad \text{when } q \approx p
+$$
+
+They only differ when $p$ and $q$ are far apart, and that is where the question becomes
+interesting.
+
+---
+
+## Where they differ: obeying a wrong target
+
+Suppose the target $p$ is partly wrong. In t-SNE terms: the target says two points are
+neighbours when they are not. Call that pair a false edge. The target puts mass $\alpha$ on
+it, and the model currently puts a much smaller mass $u$ on it, because the rest of the data
+says these points do not belong together. How hard does each loss pull the model towards the
+wrong answer?
+
+Reduce the problem to two bins, the false edge and everything else: $p = (\alpha, 1-\alpha)$
+and $q = (u, 1-u)$. Then
+
+$$
+\left| \frac{\partial\, \mathrm{KL}}{\partial u} \right| = \left| -\frac{\alpha}{u} + \frac{1-\alpha}{1-u} \right| \sim \frac{1}{u},
+\qquad
+\left| \frac{\partial\, d_{\mathrm{FR}}^2}{\partial u} \right| \sim \frac{1}{\sqrt{u}}
+\qquad \text{as } u \to 0
+$$
+
+{cap="A false edge with target mass α = 0.05. Left: the loss for ignoring it. KL keeps growing as the model's mass u shrinks; Fisher-Rao squared flattens out near 0.2. Right: the size of the gradient. At u = 10⁻⁶ KL pulls about 55 times harder."}
+![](/assets/foundations/fisher_rao_pressure.png)
+
+KL treats every confident entry in the target as an obligation: the more the model ignores
+it, the harder KL pulls, without limit. Fisher-Rao also pulls, but the pull grows much more
+slowly and the total penalty for ignoring the edge is capped. You can check both rates
+yourself:
+
+{.run}
+```python
+import numpy as np
+
+alpha = 0.05                      # mass the wrong target puts on the false edge
+
+def kl(u):
+    return alpha * np.log(alpha / u) + (1 - alpha) * np.log((1 - alpha) / (1 - u))
+
+def fr2(u):
+    return (2 * np.arccos(np.sqrt(alpha * u) + np.sqrt((1 - alpha) * (1 - u)))) ** 2
+
+def grad(f, u, h=1e-4):           # central difference, relative step
+    return (f(u * (1 + h)) - f(u * (1 - h))) / (2 * u * h)
+
+print(f"{'u':>8} {'KL':>8} {'FR^2':>8} {'|dKL/du|':>10} {'|dFR^2/du|':>11}")
+for u in [1e-2, 1e-3, 1e-4, 1e-5, 1e-6]:
+    print(f"{u:8.0e} {kl(u):8.3f} {fr2(u):8.3f} {abs(grad(kl, u)):10.1f} {abs(grad(fr2, u)):11.1f}")
+```
+
+Each time $u$ drops by 10, the KL gradient grows by 10 and the Fisher-Rao gradient by about
+$\sqrt{10} \approx 3.2$.
+
+This cuts both ways, and it predicts the whole experiment. If the target is right, KL's
+insistence is what you want. If the target is wrong, it is what hurts you.
+
+---
+
+## Model 1: t-SNE with a swappable loss
+
+t-SNE [@maaten2008] places points in 2D so that neighbours stay neighbours. It builds two
+distributions over all pairs of points $(i, j)$:
+
+$$
+P_{ij} \propto \exp\!\big(-\|x_i - x_j\|^2 / 2\sigma^2\big),
+\qquad
+Q_{ij} \propto \big(1 + \|y_i - y_j\|^2\big)^{-1}
+$$
+
+$P$ comes from the original high-dimensional points $x$ and is fixed. $Q$ comes from the 2D
+positions $y$ and is what we optimise. Standard t-SNE minimises $\mathrm{KL}(P \,\|\, Q)$. My
+variant minimises $d_{\mathrm{FR}}(P, Q)^2$ and changes nothing else: same $P$, same
+initial positions, same optimiser (Adam), same number of steps. Everything is one PyTorch
+module with a switch, and autograd handles the $\arccos$.
+
+To compare them I only use metrics that do not depend on the loss:
+
+- **Trustworthiness**: are the neighbours in 2D real neighbours in the original space?
+- **Neighbourhood recall**: what share of the original 10 nearest neighbours survive in 2D?
+- **Silhouette**: how well separated are the labelled clusters in 2D?
+- **kNN accuracy**: can a 5-nearest-neighbour classifier read the labels from the 2D points?
+
+Every comparison is paired: both losses see the same seed, and I test the differences with a
+Wilcoxon signed-rank test.
+
+### Clean targets: KL wins, by a little
+
+On three datasets (Gaussian blobs, sklearn digits, MNIST), with and without Gaussian noise
+added to the features, the two losses are indistinguishable on trustworthiness, recall and
+kNN accuracy. On silhouette KL is ahead: by up to 0.06 on blobs and about 0.01 on digits,
+significant in 7 of those 10 cells (10 seeds each).
+
+This matches the gradient picture. Good cluster separation needs the loss to push
+non-neighbours far apart and pull neighbours tight, and KL's unlimited pull does that more
+aggressively. Near the optimum, where $Q \approx P$, the two losses are the same to second
+order, which is why the neighbourhood metrics do not move.
+
+One caveat: when I replaced my single global bandwidth $\sigma$ with standard per-point
+perplexity tuning (5 seeds), the silhouette gap reversed on blobs, where Fisher-Rao came out
+about 0.03 ahead, and widened to 0.03--0.08 in KL's favour on digits and MNIST. So "KL wins on
+clean data" holds on the image datasets and is not a law.
+
+### The stress test: put mistakes in the target
+
+{cap="The protocol. Both losses are trained on the corrupted target and scored against the clean one."}
+![](/assets/foundations/fisher_rao_protocol.png)
+
+To test the regime where KL should suffer, I corrupt the target itself. Start from the clean
+affinities, add probability mass to pairs of points from _different_ classes, renormalise, and
+train on that. Then score the embedding against the clean data. The false edges come in four
+patterns: random pairs (uniform), one point wrongly tied to many others (hub), two whole
+classes wrongly tied together (block), and the closest cross-class pairs (boundary).
+
+{cap="Mean over 2 datasets and 4 corruption patterns, 10 paired seeds each. Left: the share of injected false edges that end up as nearest neighbours in the embedding. KL keeps about 39% of them, Fisher-Rao about 22%. Middle and right: as corruption grows, KL loses the clean structure two to four times faster."}
+![](/assets/foundations/fisher_rao_stress.png)
+
+Across the 48 cells with non-zero corruption (2 datasets × 4 patterns × 6 levels):
+
+| Metric | Cells where Fisher-Rao beats KL | Of those, $p < 0.05$ |
+|---|---|---|
+| False edges kept as neighbours | 47 / 48 | 42 |
+| Embedding mass on false edges | 48 / 48 | 48 |
+| Trustworthiness | 46 / 48 | 39 |
+| Recall of clean neighbours | 42 / 48 | 33 |
+
+This is the regime the two-bin analysis pointed to. KL faithfully pulls the false pairs
+together. Fisher-Rao gives up on them sooner and keeps more of the true structure.
+
+---
+
+## It is not the geometry
+
+The obvious next question: is this about the sphere, or just about being bounded? I reran the
+same 48 cells with other losses.
+
+{cap="Number of cells (out of 48) where each loss beats KL. Higher is better in every column."}
+![](/assets/foundations/fisher_rao_wins.png)
+
+- **Jensen-Shannon and Hellinger match Fisher-Rao.** Both are symmetric and bounded, and
+  neither involves a geodesic. Hellinger is the straight chord in the figure at the top of
+  this post, where Fisher-Rao is the arc.
+- **Smoothing KL does almost nothing.** Adding a small constant to the target does not remove
+  the $1/u$ pull.
+- **Capping KL changed nothing at all.** With the cap I chose, the result was identical to
+  plain KL in every cell, so this row says the cap was too loose, not that capping cannot work.
+- **A 50/50 mix of Fisher-Rao and KL** keeps most of the robustness and otherwise behaves
+  like Fisher-Rao.
+
+So the honest claim is about a class of losses: bounded and symmetric. Fisher-Rao is one
+member, with no measurable edge over the others. (These extra losses ran with 5 seeds instead
+of 10, so I report win counts for them and not p-values.)
+
+### A boundary on the claim
+
+The result does not carry over to every kind of bad neighbour. In a second test I corrupted
+the k-nearest-neighbour _graph_ (replace true neighbours by wrong ones, then normalise) instead
+of adding mass to a dense affinity matrix. There Fisher-Rao beat KL on false edges kept in only
+4 of 27 cells, and in none on recall or trustworthiness. When a wrong edge replaces a right one
+at the same weight, a softer loss weakens the pull on both.
+
+---
+
+## Model 2: a VAE with a Fisher-Rao regulariser
+
+A VAE [@kingma2014] trains an encoder that maps an input $x$ to a Gaussian
+$q(z \mid x) = \mathcal{N}(\mu, \sigma^2)$ in latent space, and a decoder that reconstructs
+$x$ from a sample $z$. The loss has two terms:
+
+$$
+\mathcal{L} = \underbrace{-\mathbb{E}_{q(z \mid x)} \log p(x \mid z)}_{\text{reconstruction}}
+\;+\; \beta \cdot \underbrace{\mathrm{KL}\big(q(z \mid x) \,\|\, \mathcal{N}(0, 1)\big)}_{\text{keep the latent close to the prior}}
+$$
+
+I replaced the second term with the squared Fisher-Rao distance between the two Gaussians,
+summed over latent dimensions. For one-dimensional Gaussians that distance also has a closed
+form:
+
+$$
+d_{\mathrm{FR}} = \sqrt{2}\; \mathrm{arcosh}\!\left( 1 + \frac{(\mu - \mu_0)^2 + 2(\sigma - \sigma_0)^2}{4\, \sigma\, \sigma_0} \right)
+$$
+
+The geometry here is different. Discrete distributions live on a sphere; Gaussians live on a
+hyperbolic plane, and this distance is _not_ bounded. So the argument from the previous
+sections does not apply, and the only question is whether the different coupling of mean and
+variance helps.
+
+The model is a small fully connected VAE (one hidden layer of 400 units, 8 latent
+dimensions) on MNIST and Fashion-MNIST. The two regularisers have different scales, so each
+got its own sweep over $\beta$ and I compared the best of each, over 5 seeds.
+
+| Fisher-Rao minus KL | Reconstruction BCE / pixel | Latent kNN accuracy |
+|---|---|---|
+| MNIST | +0.0018 | −0.0016 |
+| Fashion-MNIST | +0.0025 | +0.0133 |
+
+None of the differences reaches $p < 0.05$. Fisher-Rao is a usable VAE regulariser and
+nothing more.
+
+---
+
+## Does the mechanism transfer? Soft labels
+
+If the story is "bounded losses resist confident wrong targets", it should show up outside
+t-SNE. I trained softmax classifiers on digits and MNIST against corrupted soft labels:
+symmetric noise, overconfident wrong labels, and labels smeared onto confusable classes.
+Across 16 corrupted settings Fisher-Rao beat KL on accuracy in 11, on calibration error in 10
+and on Brier score in 13. In a distillation setup with a corrupted teacher the picture is
+mixed: better accuracy in 10 of 16 settings, but better log-likelihood in only 4.
+
+## What I take from this
+
+- **Keep KL when you trust the target.** It separates clusters better and it is the loss
+  everything else is tuned for.
+- **Use a bounded symmetric loss when the target has confident errors**: noisy affinities,
+  noisy soft labels. Jensen-Shannon or Hellinger are as good as Fisher-Rao and simpler.
+- **The geometry was the motivation, not the cause.** I started this project expecting the
+  geodesic to matter. The ablation says boundedness does the work.
+
+The limits are real. These are small problems (200--300 points per embedding, a tiny VAE),
+the corruption is synthetic, and I did not use early exaggeration. Each is a reason to expect
+the size of the effect to change at scale, though not, I think, its direction.
+
+The figures are drawn by
+[`scripts/post-assets/fisher_rao_figs.py`](https://github.com/mbottoni/mbottoni.github.io/blob/main/scripts/post-assets/fisher_rao_figs.py)
+from the result tables in the repository.

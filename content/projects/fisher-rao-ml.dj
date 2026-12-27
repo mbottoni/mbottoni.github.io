@@ -26,6 +26,9 @@ two points.
 
 ## Honest findings
 
+The full write-up is in the post
+[Fisher-Rao vs KL: when does a bounded distance beat a divergence?](/2026/12/27/fisher-rao.html)
+
 The headline t-SNE result is *negative-leaning*: KL keeps a small but consistent
 advantage in silhouette-based cluster separation. The VAE workflow asks a
 different question --- whether Fisher-Rao's intrinsic geometry changes
