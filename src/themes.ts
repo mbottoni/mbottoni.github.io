@@ -94,6 +94,7 @@ const themeAssignments: Record<ThemeKey, string[]> = {
     "plato",
     "prob",
     "epiplexity",
+    "fisher-rao",
   ],
 };
 

@@ -20,6 +20,7 @@ const tagAssignments: Record<string, string[]> = {
   diffusion: ["diffusion", "generative"],
   ddim_ddpm: ["diffusion", "generative", "sampling"],
   divergences: ["information-theory", "probability"],
+  "fisher-rao": ["information-theory", "information-geometry", "probability"],
   kan: ["kan", "architecture"],
   "llm-quant": ["quantization", "llm", "efficiency"],
   vaes: ["vae", "generative", "latent-variable"],
