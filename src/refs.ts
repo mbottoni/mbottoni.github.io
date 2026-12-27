@@ -114,6 +114,27 @@ export const refs: Ref[] = [
     venue: "arXiv preprint",
     arxiv: "2601.03220",
   },
+  {
+    key: "stringer2021",
+    authors: [
+      "Carsen Stringer",
+      "Tim Wang",
+      "Michalis Michaelos",
+      "Marius Pachitariu",
+    ],
+    title: "Cellpose: a generalist algorithm for cellular segmentation",
+    year: 2021,
+    venue: "Nature Methods",
+    doi: "10.1038/s41592-020-01018-x",
+  },
+  {
+    key: "lindenberger2023",
+    authors: ["Philipp Lindenberger", "Paul-Edouard Sarlin", "Marc Pollefeys"],
+    title: "LightGlue: Local Feature Matching at Light Speed",
+    year: 2023,
+    venue: "ICCV",
+    arxiv: "2306.13643",
+  },
 ];
 
 const lookup = new Map<string, Ref>();

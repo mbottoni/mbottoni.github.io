@@ -41,6 +41,7 @@ const tagAssignments: Record<string, string[]> = {
   epiplexity: ["information-theory", "probability"],
   "lottery-ticket": ["pruning", "lottery-ticket", "efficiency"],
   "h-neurons": ["interpretability", "llm"],
+  "kaggle-post-mortem": ["kaggle", "competitions", "post-mortem"],
 };
 
 export function resolveTags(slug: string): string[] {
