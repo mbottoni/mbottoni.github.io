@@ -1,0 +1,302 @@
+
+# Two Kaggle medals missed by 0.0006 and 0.004, for the same reason
+
+![](/assets/graph_rl/kaggle_hero.png)
+
+In the second half of 2026 I entered two Kaggle competitions and missed a bronze medal
+in both, the first by 0.0006 and the second by 0.004. In both I shipped a public notebook
+with a small step of my own on top. In both my score fell hard from the public to the
+private leaderboard, and the winner's barely moved. And in both the winner had trained
+every model in the solution.
+
+This post compares my solution with the winning one in each competition, model by model,
+and then writes down what I do differently now. The short version: I optimised a
+leaderboard, and the winners built a model and an honest way to measure it.
+
+| | Biohub cell tracking | CASMI molecule ID |
+|---|---|---|
+| Ended | 29 Sep 2026 | 14 Dec 2026 |
+| My public score | 0.957 | 0.532 |
+| My private score | 0.919 (rank 431 of 3,950) | 0.370 (tied with 786 teams running the same notebook) |
+| Distance to bronze | 0.0006 | 0.004 |
+| Winner, public → private | 0.976 → 0.978 | 0.529 → 0.509 |
+| What I shipped | a public notebook + one table of mine | a public notebook + a few cells of mine |
+| What the winner shipped | 3 self-trained models, 5 folds each | every weight trained from scratch |
+
+---
+
+## Competition 1: tracking cells in a zebrafish embryo
+
+### The task
+
+[Biohub's competition](https://www.kaggle.com/competitions/biohub-cell-tracking-during-development)
+gives 100-frame videos of 3D light-sheet microscopy of a developing zebrafish embryo
+(64 × 256 × 256 voxels per frame). A submission is a graph: one node per cell per frame,
+and an edge from each cell to itself in the next frame. When a cell divides, the mother
+gets two outgoing edges. Only about 3% of the cells are annotated, and the whole training
+set has 199 videos, about 133,000 annotated nodes and just 151 annotated divisions.
+
+The score rewards correct edges and correct divisions:
+
+$$
+\text{score} = J_{\text{edge}} \cdot (1 - 0.1 \cdot r_{\text{node}}) + 0.1 \cdot J_{\text{div}}
+$$
+
+where $J_{\text{edge}}$ and $J_{\text{div}}$ are Jaccard indices over edges and divisions
+and $r_{\text{node}}$ penalises extra nodes. The division term is worth at most 0.1, and
+for most of the competition the public pipelines collected very little of it.
+
+### Public and private were two different embryos
+
+The third-place team worked out that the public test set was one embryo (60 videos, 160--260
+detections per frame) and the private test set was another (106 videos, 60--100 detections
+per frame). Neither is in the training data. So the public leaderboard measured one animal
+and the medals were decided on a second one with about half the cell density.
+
+{cap="Public and private scores for the top five, the team that was second on the public board, and me. The median of all 3,950 teams lost 0.032 from public to private. I lost 0.038. The winner gained 0.001."}
+![](/assets/graph_rl/kaggle_biohub_shakeup.png)
+
+### The two pipelines
+
+{cap="Top: the winning pipeline, three learned stages and a greedy decode. Bottom: mine. Grey boxes hold weights and rules I did not train or design."}
+![](/assets/graph_rl/kaggle_biohub_pipelines.png)
+
+The winner, Sergio Alvarez, described the solution in
+[a write-up](https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution).
+It has three models, all small, all trained by the author with 5-fold cross-validation.
+
+**1. The detector** is a plain 3D U-Net with 3.1 M parameters. For every voxel it predicts
+two things: the probability that the voxel is inside a cell, and a 3-vector pointing at the
+centre of that cell. Following the arrows groups voxels into cells, which is the idea behind
+Cellpose [@stringer2021]. The output is a mask per cell and not just a point, so later stages
+can use the cell's volume and shape. It was pretrained as a masked autoencoder, fine-tuned on
+about 1,800 cell masks that the author painted by hand, and then retrained on its own
+confident predictions.
+
+**2. "Soon Net"** is the central idea. For each detected cell it looks at a small crop at
+frames $t-1$, $t$ and $t+1$. A 3D CNN turns each crop into tokens and a small transformer
+attends across the three frames (0.74 M parameters in total). It answers two questions:
+
+- Which state is this cell in: resting, about to divide, or just divided?
+- Where was this cell one frame ago, and where will it be one frame from now? For a mother,
+  where will the two daughters be?
+
+The second answer is a 3D map, and it is exactly what a linker needs to know. The idea came
+while painting masks: a person can look at three frames and say which cell is which and which
+one is about to split, so a model should be able to learn it. This stage alone took the winner
+from about 0.925 to about 0.963 on the public board.
+
+**3. The linker** is a transformer with cross-attention between the cells of frame $t$ and
+frame $t+1$, in the style of LightGlue [@lindenberger2023]. It has two heads. The pair head
+scores every candidate link. The fork head decides, for each parent, among 137 options: no
+child, one of 16 children, or one of 120 pairs of children. The detail that mattered is how
+that decision is factored:
+
+$$
+p(\text{option}) = p(\text{divides?}) \cdot p(\text{which children} \mid \text{divides?})
+$$
+
+In one flat softmax the 120 pair options drown the rare "this cell divides" decision. Split in
+two, the model first decides whether a division happens and only then picks the daughters.
+
+The decode is greedy: sort all options by $\log p(\text{option}) - \log p(\text{no child})$ and
+take them in order, one option per parent and one parent per child. There is no distance
+threshold, no gate and no integer program.
+
+**Mine** was a public notebook run unchanged: a public U-Net detector, a public MLP that nudges
+each detection by up to 2 µm, a public transformer edge scorer, an integer linear program whose
+edges were then mostly overwritten, a Hungarian matching on geometric cost with micrometre
+gates, and rule-based divisions. On top I added one thing, a table (adapted from another
+public notebook) that changes the gates according to how many cells are in the frame. It was worth +0.003 on public and +0.0016 on
+private.
+
+Of the 0.043 I gained on the public board over the competition, about 0.035 came from porting
+three public notebooks and about 0.007 from my own changes.
+
+### Where the gap came from
+
+**Divisions.** On the public embryo the leaders' edge score was only about 0.01 above the
+public pipeline's. Their division Jaccard was 0.15--0.20 higher. I had measured the same
+signal in August: a classifier on cell appearance reached AUC 0.86 on divisions. I tried one
+way of using it, inserting divisions into a finished graph, saw it lose at every threshold, and
+closed the topic. The winner made the division decision inside the linker, so there was no
+finished graph to break.
+
+**Labels.** I trained on the 151 divisions provided. The winner used an early model to find
+candidates, checked a few hundred by eye, and trained on 515.
+
+**Generalisation.** The public weights had seen every training video, so I had no honest
+held-out set. The gates in the public pipeline had been tuned by hundreds of teams against
+one embryo. My density table had a "low" branch for frames under 120 cells, and the private
+embryo's typical frame had 60--100: most private videos fell into a branch the public board
+had barely exercised.
+
+### The public board mis-ranked my own work
+
+In the last three days I trained my own versions of the coordinate head. On held-out videos
+they were up to twice as accurate per node as the public one. On the public board every one of
+them scored lower, so I kept the public head and picked two near-identical submissions.
+
+{cap="My last-week submissions, in the order I ranked them (by public score, blue). Red labels are the ones using a head I trained. The private scores (red dots) run the other way: every head of mine beat the submission I selected, and the best one sits inside the silver zone."}
+![](/assets/graph_rl/kaggle_biohub_heads.png)
+
+The submission I rejected at 0.948 public scored 0.927 private, about rank 122. That would
+not have changed the comparison with the winner, who was 0.05 ahead of it. But it showed that
+my own held-out metric was right and the public board was wrong, and I had trusted the board.
+
+---
+
+## Competition 2: naming a molecule from its mass spectrum
+
+I wrote those lessons down in October, two weeks into
+[CASMI 2026](https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra),
+and put them in that repository. Then I repeated them.
+
+### The task
+
+A tandem mass spectrometer breaks a molecule into charged fragments and records their masses.
+The task is to go back: given the spectra, name the molecule's 2D structure. A submission lists
+up to 25 ranked guesses per molecule, and the metric is the mean reciprocal rank:
+
+$$
+\text{MRR@25} = \frac{1}{N} \sum_{i=1}^{N} \frac{1}{\text{rank}_i}
+$$
+
+with $1/\text{rank}_i = 0$ if the right structure is not in the list. A right first guess is
+worth 1, a right second guess 0.5.
+
+The hidden test set has about 400 molecules of three kinds: molecules whose spectra are in
+public libraries, molecules that are in PubChem but have no public spectrum, and molecules
+that are in no database at all. The public leaderboard used 31% of the test set.
+
+### My trajectory against the winner's
+
+{cap="Left: each new base line I moved to. After the first two points, every step up is a port of a newer public notebook. Right: the winner's own build, one component at a time, from the attribution table in the winner's repository. My public score climbed for two months while my private score stayed where it was."}
+![](/assets/graph_rl/kaggle_casmi_tracks.png)
+
+Three things in that figure are worth reading closely.
+
+- **My first two submissions were my own**, a mass-window lookup and a library search. They
+  scored 0.092 and 0.138 on public and 0.120 and 0.159 on private. Simple methods did
+  _better_ on private. That was the warning that the two sets differed, and it was there on day
+  one.
+- **From 11 October to 14 December my public score went from 0.440 to 0.532, and my private
+  score from 0.362 to 0.370.** Two months of work bought +0.092 on the board I could see and
+  +0.008 on the one that counted.
+- **The winner's two lines move together.** The gap peaks at 0.08 and ends at 0.02. Where a
+  component helped public and hurt private (one-step graph edits: +0.026 public, −0.024
+  private), later components, validated on the winner's own data, closed it again.
+
+On the final public board the winner was rank 2,379 with 0.529. I was rank 1,490 with 0.532,
+one of 1,229 teams on exactly that score. In the last week I had a job polling the list of
+public notebooks every 20 minutes so I could copy the next one early. That is what my effort
+had turned into.
+
+### The two pipelines
+
+{cap="Top: the winning pipeline. Bottom: the public notebook stack I copied forward."}
+![](/assets/graph_rl/kaggle_casmi_pipelines.png)
+
+The winner, Carson Burke, published [the code](https://github.com/CarsonBurke/casmi). Every
+neural weight was trained from scratch, with no pretrained spectrum models, in about 10
+GPU-hours on one consumer GPU. Four ideas carry it.
+
+**1. An evaluation that predicted the leaderboard early.** By 2 October the winner's local
+estimate said 0.343 and the leaderboard said 0.346. From then on ideas could be tested at
+home.
+I never had this: the public weights I ran had memorised most of the training molecules, so no
+local number of mine could confirm anything.
+
+**2. A check that the model reads the spectrum.** In this problem there is a strong shortcut:
+popular molecules are more likely to be the answer, so a ranker can score well by learning
+which molecules are famous. The winner's gate, called SwapGuard, shuffles the spectra across
+queries and requires the score to fall to chance. A model that still scores well after the
+shuffle is not using its input. Popularity alone scored 0.128 on private, but removing all 28
+popularity features from the full system cost only 0.013.
+
+**3. Models aimed at the measured bottleneck.** An error breakdown showed that 96.5% of the
+misses were isomers: the list contained a molecule with the right formula and the wrong
+arrangement. So the second stage does one job, telling same-formula molecules apart, with
+three families of model. One of them runs the physics forward: given a candidate structure,
+predict which fragments it should produce, and penalise candidates whose predicted peaks are
+missing from the measured spectrum.
+
+For molecules that are in no database, a transformer writes 512 candidate structures per query
+and ranks them by
+
+$$
+\log p(\text{molecule} \mid \text{spectrum}) - \log p(\text{molecule})
+$$
+
+Subtracting the prior stops the writer from proposing molecules that are merely common.
+
+**4. A final layer with 29 parameters.** Flexible meta-rankers kept re-learning the popularity
+shortcut. So the last layer is constrained to two small arms: one may reorder candidates only
+within the same formula, the other decides between a database hit and a written molecule from
+six features.
+
+**Mine** was the public stack: a candidate pool from PubChem, several public spectrum models
+with public weights, gradient-boosted rankers, and then a growing pile of rule cells, each
+added by a different notebook author and each tuned on the public board: popularity priors,
+rank-1 locks, rank-1 swaps, mass-ordered fills. The public 31% was friendlier to those rules
+than the rest. When I cut one of those lists down to its first guess, it scored 0.456 on public
+and 0.308 on private.
+
+### The one change that was real
+
+In November I blended my own spectrum-to-fingerprint model into ranks 2--25 of the public
+list. My evaluation said it helped. The public board said 0.488 against a base of 0.492, so I
+dropped it. On private it scored 0.365 against 0.359: +0.006, with bronze 0.004 away. It was
+the same mistake as the coordinate heads, three months later, with the lesson already written
+down.
+
+---
+
+## The same cause
+
+| | The winners | Me |
+|---|---|---|
+| Models | trained by them, small, cross-validated | public weights, training sets partly unknown |
+| Evaluation | out-of-fold, matched the leaderboard early | none I could trust, so the public board became the judge |
+| Target of each change | the largest measured error (divisions; isomers) | the next +0.001 on public |
+| Decision logic | learned, with few thresholds (greedy decode; 29 parameters) | dozens of hand-set gates and priors |
+| Labels | mined and checked by eye | taken as fixed |
+| Public → private | +0.001 and −0.020 | −0.038 and −0.162 |
+
+A public notebook gives at best the score of everyone else who copied it. In CASMI that was
+787 teams on the same private score and none of them with a medal. The public leaderboard is a
+validation set with a few hundred samples that thousands of people tune against, and it
+overfits like any other.
+
+Why did I repeat it? Each time I re-planned, I weighed the lessons against my medal odds as the
+public board showed them, and the board always said the next port was the safer bet. Advice
+loses that argument every time.
+
+## What I do now
+
+So I turned the lessons into gates that a re-plan may not relax.
+
+1. **My own end-to-end pipeline by the end of week two.** My code, my weights, a valid
+   submission. It may be weak.
+2. **My own evaluation that predicts the leaderboard by the end of week two**, out-of-fold and
+   split the way the hidden test differs from train. Calibrated on at least three of my own
+   submissions.
+3. **Public notebooks get at most 20% of the time.** They are a baseline and a source of
+   ideas to re-implement.
+4. **Of the two final picks, at least one comes from my own pipeline**, chosen by my own
+   evaluation. Never two near-duplicates.
+5. **No change is closed on the public board alone.** If my evaluation says up and the board
+   says down, both numbers are recorded and the change stays alive.
+
+And three habits from the winners: break the error down and attack the biggest bucket, check
+that every model uses its input by shuffling it, and look at the data every week. Both of them
+got their key idea from looking.
+
+## Sources
+
+Biohub: final leaderboards and my submission history from the Kaggle API (11 October 2026),
+and the 1st-place write-up linked above. CASMI: my submission history with private scores from
+the Kaggle API (27 December 2026), the public leaderboard download, and the attribution tables
+in the winner's repository; the 0.509 is the preliminary private score. The figures are drawn
+by
+[`scripts/post-assets/kaggle_two_medals_figs.py`](https://github.com/mbottoni/mbottoni.github.io/blob/main/scripts/post-assets/kaggle_two_medals_figs.py).

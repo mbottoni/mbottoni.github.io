@@ -81,6 +81,7 @@ const themeAssignments: Record<ThemeKey, string[]> = {
     "gcn",
     "temporal-gnn",
     "swarm",
+    "kaggle-post-mortem",
   ],
   foundations: [
     "hopfield",
